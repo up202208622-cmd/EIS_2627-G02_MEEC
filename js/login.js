@@ -1,6 +1,7 @@
 // ===== Login =====
-// Sem servidor: o email é procurado nos dados de teste (users.js)
-// e é a conta encontrada que decide para que área vamos.
+// Sprint 2: o email e a password vão para a API (POST /api/auth/login).
+// É o servidor que verifica a password (password_verify), vê se a conta está
+// ativa e abre a sessão PHP. A conta que ele devolve decide para que área vamos.
 
 const loginForm = byId('login-form');
 const loginStatus = byId('login-status');
@@ -28,10 +29,15 @@ function showStatus(message, type) {
 }
 
 // ===== Entrar =====
-loginForm.addEventListener('submit', function (event) {
+const loginButton = loginForm.querySelector('button[type="submit"]');
+
+// "async" deixa usar "await": o código espera pela resposta do servidor
+// sem bloquear a página.
+loginForm.addEventListener('submit', async function (event) {
     event.preventDefault();   // impede o envio "normal" do formulário
     showStatus('', '');
 
+    // A validação em JS continua: evita ir ao servidor com dados que já sabemos que estão errados.
     const ok = validate([
         [emailInput, validEmail],
         [passwordInput, required]
@@ -40,33 +46,32 @@ loginForm.addEventListener('submit', function (event) {
         return;
     }
 
-    const user = findUser(emailInput.value.trim());
+    loginButton.disabled = true;   // evita dois cliques = dois pedidos
+    showStatus('Signing in...', '');
 
-    // A mesma mensagem para email ou password errados:
-    // assim não se revela que emails existem na plataforma.
-    if (!user || user.password !== passwordInput.value) {
-        showStatus('Invalid email or password.', 'error');
-        passwordInput.value = '';
-        passwordInput.focus();
-        return;
-    }
+    try {
+        const data = await apiRequest('POST', '/auth/login', {
+            email: emailInput.value.trim(),
+            password: passwordInput.value
+        });
 
-    // Contas novas de courier/staff só entram depois de aprovadas
-    if (user.status === 'pending') {
-        showStatus('Your account is waiting for approval by ' + (user.role === 'courier' ? 'Staff' : 'an Admin') +
-                   '. You can sign in once it is approved.', 'error');
-        return;
+        setSession(data.user);   // cópia local do nome e role (users.js)
+        showStatus('Welcome, ' + data.user.name + '. Opening your area...', 'success');
+        setTimeout(function () {
+            window.location.href = ROLE_PAGES[data.user.role];
+        }, 800);
+    } catch (error) {
+        // 401 = email ou password errados (a mesma mensagem nos dois casos,
+        //       assim não se revela que emails existem na plataforma)
+        // 403 = conta pendente de aprovação ou recusada
+        // A mensagem certa vem sempre do servidor.
+        showStatus(error.message, 'error');
+        if (error.status === 401) {
+            passwordInput.value = '';
+            passwordInput.focus();
+        }
+        loginButton.disabled = false;
     }
-    if (user.status === 'rejected') {
-        showStatus('Your registration was not approved. Please contact CourierCMS.', 'error');
-        return;
-    }
-
-    setSession(user);
-    showStatus('Welcome, ' + user.name + '. Opening your area...', 'success');
-    setTimeout(function () {
-        window.location.href = ROLE_PAGES[user.role];
-    }, 800);
 });
 
 // ===== Forgot password (simulado) =====

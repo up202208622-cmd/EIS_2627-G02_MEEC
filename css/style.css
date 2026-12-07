@@ -265,3 +265,7 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 
 /* A etiqueta do mapa fica contida no bloco da Home e não passa por cima do cabeçalho. */
 .hero-map { isolation: isolate; }
+
+/* ===== Sprint 2: frota por tipo, por baixo das métricas da Home ===== */
+.stats-fleet { margin-top: 12px; text-align: center; font-size: 0.9rem; color: var(--ink-soft); }
+.stats-fleet strong { color: var(--ink); }

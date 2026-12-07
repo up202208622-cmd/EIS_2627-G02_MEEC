@@ -1,7 +1,8 @@
 // ===== Formulário "My profile" (Client e Courier) =====
 // Igual ao do Admin: detalhes pessoais + mudança de password (opcional).
-// Usa as funções comuns do validation.js. Sem servidor: só atualiza o ecrã e a sessão;
-// no Sprint 2 os dados guardam-se na tabela User.
+// Usa as funções comuns do validation.js.
+// Sprint 2: os dados vêm de GET /api/me e guardam-se com PUT /api/me (tabela users).
+// Para mudar a password é preciso escrever a atual (o servidor confirma-a).
 
 function initProfile(opts) {
     const p = opts.prefix;
@@ -41,6 +42,12 @@ function initProfile(opts) {
 
         '<fieldset class="pf-fieldset"><legend>Change password <span class="pf-optional">(optional)</span></legend>' +
         '<div class="pf-row">' +
+        '<div class="pf-field"><label for="' + id('current') + '">Current password</label>' +
+        '<div class="password-wrap pf-password"><input type="password" id="' + id('current') + '" autocomplete="current-password" aria-describedby="' + id('current-error') + '">' +
+        '<button type="button" class="pf-toggle" data-pf-toggle="' + id('current') + '" aria-pressed="false">Show</button></div>' +
+        '<p class="field-error" id="' + id('current-error') + '"></p></div>' +
+        '</div>' +
+        '<div class="pf-row">' +
         '<div class="pf-field"><label for="' + id('password') + '">New password</label>' +
         '<div class="password-wrap pf-password"><input type="password" id="' + id('password') + '" autocomplete="new-password" aria-describedby="' + id('password-hint') + ' ' + id('password-error') + '">' +
         '<button type="button" class="pf-toggle" data-pf-toggle="' + id('password') + '" aria-pressed="false">Show</button></div>' +
@@ -58,11 +65,25 @@ function initProfile(opts) {
 
     const form = byId(id('form'));
     const status = byId(id('status'));
-    byId(id('name')).value = u.name;
-    byId(id('username')).value = u.username;
-    byId(id('email')).value = u.email;
-    byId(id('phone')).value = u.phone;
-    byId(id('nif')).value = u.nif;
+    function fill(user) {
+        byId(id('name')).value = user.name || '';
+        byId(id('username')).value = user.username || '';
+        byId(id('email')).value = user.email || '';
+        byId(id('phone')).value = user.phone || '';
+        byId(id('nif')).value = user.nif || '';
+    }
+    fill(u);   // dados que a página já tinha, para o formulário não aparecer vazio
+
+    // Os dados verdadeiros vêm do servidor (sem servidor, ficam os de cima).
+    apiRequest('GET', '/me').then(function (data) {
+        fill(data.user);
+    }).catch(function () { /* modo demonstração */ });
+
+    // Nome do campo na API -> id do input (para os erros do servidor)
+    const fieldIds = {
+        name: id('name'), username: id('username'), email: id('email'), phone: id('phone'), nif: id('nif'),
+        current_password: id('current'), new_password: id('password'), new_password2: id('password2')
+    };
 
     clearErrorsOnInput(form);
 
@@ -76,7 +97,7 @@ function initProfile(opts) {
         });
     });
 
-    form.addEventListener('submit', function (event) {
+    form.addEventListener('submit', async function (event) {
         event.preventDefault();
         status.textContent = '';
         status.className = 'pf-status';
@@ -106,6 +127,11 @@ function initProfile(opts) {
                 const password = byId(id('password')).value.trim();
                 if (password === '' && v === '') { return ''; }
                 return required(v) || (v === password ? '' : 'Passwords do not match.');
+            }],
+            // A password atual só é pedida se for para mudar a password
+            [byId(id('current')), function (v) {
+                if (byId(id('password')).value.trim() === '') { return ''; }
+                return v === '' ? 'Type your current password to change it.' : '';
             }]
         ]);
 
@@ -116,15 +142,35 @@ function initProfile(opts) {
         }
 
         const name = byId(id('name')).value.trim();
-        byId(id('password')).value = '';
-        byId(id('password2')).value = '';
-        status.textContent = 'Your details were updated.';
-        status.className = 'pf-status success';
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
 
-        const session = getSession();
-        if (session) {
-            setSession({ email: session.email, name: name, role: session.role });   // o email de login mantém-se (demo)
+        try {
+            const data = await apiRequest('PUT', '/me', {
+                name: name,
+                username: byId(id('username')).value.trim(),
+                email: byId(id('email')).value.trim(),
+                phone: byId(id('phone')).value.trim(),
+                nif: byId(id('nif')).value.trim(),
+                current_password: byId(id('current')).value,
+                new_password: byId(id('password')).value,
+                new_password2: byId(id('password2')).value
+            });
+
+            byId(id('current')).value = '';
+            byId(id('password')).value = '';
+            byId(id('password2')).value = '';
+            fill(data.user);
+            setSession(data.user);   // o nome novo aparece logo no resto da página
+            status.textContent = 'Your details were updated.';
+            status.className = 'pf-status success';
+            if (opts.onSaved) { opts.onSaved(data.user.name); }
+        } catch (error) {
+            // 422 / 409: o servidor diz em que campo está o problema
+            showServerFieldErrors(error.fields, fieldIds);
+            status.textContent = error.message;
+            status.className = 'pf-status error';
         }
-        if (opts.onSaved) { opts.onSaved(name); }
+        submit.disabled = false;
     });
 }

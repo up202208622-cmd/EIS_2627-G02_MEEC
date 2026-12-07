@@ -10,14 +10,13 @@ navToggle.addEventListener('click', function () {
 // ===== Ano no rodapé =====
 document.getElementById('year').textContent = new Date().getFullYear();
 
-// ===== Métricas: contagem animada =====
-// Cada número tem data-count (valor final) e, opcionalmente, data-suffix.
+// ===== Métricas (Sprint 2: vêm da API) =====
+// GET /api/stats/public devolve as contagens; cada número da página tem um
+// data-stat com o nome do valor que mostra. Depois anima de 0 até ao valor.
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-document.querySelectorAll('[data-count]').forEach(function (el) {
-    const target = Number(el.dataset.count);
-    const suffix = el.dataset.suffix || '';
-    const format = function (n) { return n.toLocaleString('en-GB') + suffix; };
+function animateCount(el, target) {
+    const format = function (n) { return n.toLocaleString('en-GB'); };
 
     if (reduceMotion) {
         el.textContent = format(target);
@@ -35,7 +34,41 @@ document.querySelectorAll('[data-count]').forEach(function (el) {
         }
     }
     requestAnimationFrame(tick);
-});
+}
+
+// Soma os valores de um objeto, ex.: { van: 2, car: 1 } -> 3
+function sumValues(obj) {
+    return Object.values(obj).reduce(function (a, b) { return a + b; }, 0);
+}
+
+async function loadStats() {
+    try {
+        const stats = await apiRequest('GET', '/stats/public');
+        stats.vehicles_total = sumValues(stats.vehicles_by_type);
+
+        document.querySelectorAll('[data-stat]').forEach(function (el) {
+            animateCount(el, Number(stats[el.dataset.stat]) || 0);
+        });
+
+        // Frota por tipo, ex.: "Fleet by type: Moto 3 · Van 5"
+        const types = Object.keys(stats.vehicles_by_type);
+        if (types.length > 0) {
+            const fleet = byId('stats-fleet');
+            fleet.textContent = 'Fleet by type: ';
+            types.forEach(function (type, i) {
+                const item = document.createElement('strong');
+                item.textContent = type + ' ' + stats.vehicles_by_type[type];
+                fleet.append(i > 0 ? ' · ' : '', item);
+            });
+            fleet.hidden = false;
+        }
+    } catch (error) {
+        // Sem servidor, a Home continua a funcionar: os números ficam com "–".
+        console.warn('Stats not available:', error.message);
+    }
+}
+
+loadStats();
 
 // ===== Mapa Leaflet: um marcador na FEUP =====
 const FEUP = [41.178, -8.596];

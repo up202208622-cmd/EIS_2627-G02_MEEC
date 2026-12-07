@@ -75,24 +75,26 @@
         <section class="stats" aria-labelledby="stats-title">
             <div class="container">
                 <h2 id="stats-title" class="visually-hidden">The platform in numbers</h2>
+                <!-- Valores vêm da API (GET /api/stats/public); o home.js preenche os data-stat. -->
                 <ul class="stats-grid">
                     <li>
-                        <span class="stat-value" data-count="1240">0</span>
-                        <span class="stat-label">Completed deliveries</span>
+                        <span class="stat-value" data-stat="routes_today">–</span>
+                        <span class="stat-label">Routes today</span>
                     </li>
                     <li>
-                        <span class="stat-value" data-count="58">0</span>
+                        <span class="stat-value" data-stat="active_couriers">–</span>
                         <span class="stat-label">Active couriers</span>
                     </li>
                     <li>
-                        <span class="stat-value" data-count="312">0</span>
-                        <span class="stat-label">Registered clients</span>
+                        <span class="stat-value" data-stat="vehicles_total">–</span>
+                        <span class="stat-label">Vehicles in the fleet</span>
                     </li>
                     <li>
-                        <span class="stat-value" data-count="32" data-suffix=" min">0</span>
-                        <span class="stat-label">Average delivery time</span>
+                        <span class="stat-value" data-stat="registered_clients">–</span>
+                        <span class="stat-label">Registered clients</span>
                     </li>
                 </ul>
+                <p class="stats-fleet" id="stats-fleet" hidden></p>
             </div>
         </section>
 

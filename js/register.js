@@ -2,6 +2,8 @@
 // O utilizador não escolhe o role. Sem número de colaborador é Client;
 // com número, o prefixo diz o role na empresa (CRR = Courier, STF = Staff).
 // Contas Admin não se criam aqui: são criadas internamente pela empresa.
+// Sprint 2: a conta é criada pela API (POST /api/auth/register). O role que aparece
+// aqui é só uma pré-visualização: quem decide de verdade é o servidor (AuthService).
 
 const registerForm = byId('register-form');
 const registerStatus = byId('register-status');
@@ -78,19 +80,27 @@ function checkEmployeeNumber(value) {
     return '';
 }
 
+// Se o email já existe, só o servidor sabe: essa resposta chega no submit (409).
 function checkNewEmail(value) {
-    const message = validEmail(value);
-    if (message) {
-        return message;
-    }
-    if (findUser(value)) {
-        return 'There is already an account with this email.';
-    }
-    return '';
+    return validEmail(value);
 }
 
 // ===== Criar conta =====
-registerForm.addEventListener('submit', function (event) {
+const registerButton = registerForm.querySelector('button[type="submit"]');
+
+// Nome do campo na API -> id do input, para mostrar os erros do servidor no sítio certo.
+const REGISTER_FIELD_IDS = {
+    name: 'reg-name',
+    username: 'reg-username',
+    email: 'reg-email',
+    phone: 'reg-phone',
+    nif: 'reg-nif',
+    password: 'reg-password',
+    password2: 'reg-password2',
+    employee_number: 'reg-employee'
+};
+
+registerForm.addEventListener('submit', async function (event) {
     event.preventDefault();   // impede o envio "normal" do formulário
     registerStatus.textContent = '';
 
@@ -124,27 +134,35 @@ registerForm.addEventListener('submit', function (event) {
         return;
     }
 
-    // Simulação: no Sprint 2 a conta é guardada na base de dados.
-    // Clientes ficam ativos logo; couriers e staff ficam pendentes de aprovação.
-    const role = detectRole();
-    const state = (role === 'client') ? 'active' : 'pending';
+    registerButton.disabled = true;
+    registerStatus.textContent = 'Creating your account...';
+    registerStatus.className = 'form-status';
 
-    addAccount({
-        email: emailInput.value.trim().toLowerCase(),
-        password: byId('reg-password').value,
-        name: byId('reg-name').value.trim(),
-        role: role,
-        username: byId('reg-username').value.trim(),
-        phone: byId('reg-phone').value.trim(),
-        nif: byId('reg-nif').value.trim(),
-        employeeNumber: role === 'client' ? '' : employeeInput.value.trim().toUpperCase(),
-        requested: new Date().toISOString().slice(0, 10),
-        status: state
-    });
+    try {
+        const data = await apiRequest('POST', '/auth/register', {
+            name: byId('reg-name').value.trim(),
+            username: byId('reg-username').value.trim(),
+            email: emailInput.value.trim(),
+            phone: byId('reg-phone').value.trim(),
+            nif: byId('reg-nif').value.trim(),
+            password: byId('reg-password').value,
+            password2: byId('reg-password2').value,
+            // Só vai o número de colaborador; o role nunca é enviado.
+            employee_number: employeeCheck.checked ? employeeInput.value.trim() : ''
+        });
 
-    registerStatus.textContent = 'Account created. Taking you to the login page...';
-    registerStatus.className = 'form-status success';
-    setTimeout(function () {
-        window.location.href = 'login.html?registered=' + state;
-    }, 1000);
+        // Clientes ficam ativos logo; couriers e staff ficam pendentes (o servidor diz qual).
+        registerStatus.textContent = 'Account created. Taking you to the login page...';
+        registerStatus.className = 'form-status success';
+        setTimeout(function () {
+            window.location.href = 'login.html?registered=' + data.user.status;
+        }, 1000);
+    } catch (error) {
+        // 422 (dados inválidos) ou 409 (email, username ou NIF já usados):
+        // o servidor diz em que campo está o problema.
+        showServerFieldErrors(error.fields, REGISTER_FIELD_IDS);
+        registerStatus.textContent = error.message;
+        registerStatus.className = 'form-status error';
+        registerButton.disabled = false;
+    }
 });
