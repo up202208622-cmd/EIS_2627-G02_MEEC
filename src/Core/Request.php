@@ -68,6 +68,20 @@ final class Request
         return $this->body[$key] ?? $default;
     }
 
+    // Como input(), mas devolve sempre texto: se vier uma lista ou um objeto no lugar do texto
+    // devolve o valor por defeito (antes o "(string) lista" dava um erro 500).
+    public function text(string $key, string $default = ''): string
+    {
+        $value = $this->body[$key] ?? $default;
+        return is_scalar($value) ? (string) $value : $default;
+    }
+
+    public function queryText(string $key, string $default = ''): string
+    {
+        $value = $this->query[$key] ?? $default;
+        return is_scalar($value) ? (string) $value : $default;
+    }
+
     public function all(): array
     {
         return $this->body;

@@ -48,7 +48,8 @@ final class VehicleService
     /** Novo veículo com os dois certificados. Fica 'pending' até o Staff decidir. */
     public function register(int $courierId, array $data, array $files): array
     {
-        $data['license_plate'] = self::normalizePlate((string) ($data['license_plate'] ?? ''));
+        $plate = $data['license_plate'] ?? '';
+        $data['license_plate'] = self::normalizePlate(is_string($plate) ? $plate : '');
 
         $v = new Validator($data);
         $v->required('vehicle_type_id', 'Choose a vehicle type.')
@@ -76,11 +77,11 @@ final class VehicleService
         try {
             $id = $this->vehicles->create([
                 'courier_id' => $courierId,
-                'vehicle_type_id' => (int) $data['vehicle_type_id'],
+                'vehicle_type_id' => (int) $v->value('vehicle_type_id'),
                 'license_plate' => $data['license_plate'],
-                'model' => trim((string) $data['model']),
-                'insurance_expiry_date' => $data['insurance_expiry_date'],
-                'inspection_expiry_date' => $data['inspection_expiry_date'],
+                'model' => $v->value('model'),
+                'insurance_expiry_date' => $v->value('insurance_expiry_date'),
+                'inspection_expiry_date' => $v->value('inspection_expiry_date'),
                 'insurance_expiry_doc' => $paths['insurance'],
                 'inspection_expiry_doc' => $paths['inspection'],
                 'created_at' => $this->clock->nowString(),
@@ -109,7 +110,7 @@ final class VehicleService
 
         $path = $this->storage->store($files['file']);
         try {
-            $this->vehicles->updateDocument($vehicleId, $data['doc_type'], $data['expiry_date'], $path, $this->clock->nowString());
+            $this->vehicles->updateDocument($vehicleId, $v->value('doc_type'), $v->value('expiry_date'), $path, $this->clock->nowString());
         } catch (\Throwable $e) {
             $this->storage->delete($path);
             throw $e;
@@ -192,7 +193,7 @@ final class VehicleService
         $v->check();
 
         if ($vehicle['approval_status'] === 'disapproved'
-            || !$this->vehicles->disapprove($vehicleId, trim((string) $data['reason']), (int) $staff['id'], $this->clock->nowString())) {
+            || !$this->vehicles->disapprove($vehicleId, $v->value('reason'), (int) $staff['id'], $this->clock->nowString())) {
             throw ApiException::conflict('This vehicle is already disapproved.', 'ALREADY_DECIDED');
         }
         return $this->view($this->vehicles->find($vehicleId));

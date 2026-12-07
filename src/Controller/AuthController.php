@@ -28,8 +28,8 @@ final class AuthController
     public function login(Request $request): void
     {
         $user = $this->auth->login(
-            (string) $request->input('email', ''),
-            (string) $request->input('password', '')
+            $request->text('email'),
+            $request->text('password')
         );
         Response::json(['user' => $user]);
     }

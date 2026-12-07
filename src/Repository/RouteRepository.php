@@ -158,23 +158,32 @@ final class RouteRepository extends Repository
         ) > 0;
     }
 
-    /** Arranca a rota: passa a in_progress e as encomendas Initiated passam a In Progress. */
-    public function start(int $routeId, int $courierId, string $now): bool
+    /**
+     * Arranca a rota: passa a in_progress e as encomendas Initiated passam a In Progress.
+     * Devolve 'started', 'active' (já há outra rota em curso) ou 'not_planned'.
+     * O UPDATE à linha do estafeta bloqueia-a até ao fim da transação: dois pedidos "start"
+     * ao mesmo tempo ficam em fila e o segundo já vê a primeira rota em curso.
+     */
+    public function start(int $routeId, int $courierId, string $now): string
     {
-        return (bool) $this->transaction(function () use ($routeId, $courierId, $now): bool {
+        return (string) $this->transaction(function () use ($routeId, $courierId, $now): string {
+            $this->execute('UPDATE users SET id = id WHERE id = :c', ['c' => $courierId]);
+            if ($this->hasActiveRoute($courierId)) {
+                return 'active';
+            }
             $changed = $this->execute(
                 'UPDATE routes SET status = \'in_progress\', started_at = :now
                   WHERE id = :id AND courier_id = :courier AND status = \'planned\'',
                 ['now' => $now, 'id' => $routeId, 'courier' => $courierId]
             );
             if ($changed !== 1) {
-                return false;
+                return 'not_planned';
             }
             $this->execute(
                 'UPDATE orders SET status = \'In Progress\' WHERE route_id = :route AND status = \'Initiated\'',
                 ['route' => $routeId]
             );
-            return true;
+            return 'started';
         });
     }
 

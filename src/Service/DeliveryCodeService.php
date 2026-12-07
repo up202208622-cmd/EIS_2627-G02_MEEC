@@ -109,6 +109,10 @@ final class DeliveryCodeService
         if (in_array($order['status'], ['Cancelled', 'RTO'], true)) {
             throw ApiException::conflict('This order can no longer be delivered.', 'ORDER_NOT_DELIVERABLE');
         }
+        // E só se entrega depois de a rota arrancar: 'Initiated' = aceite mas ainda não iniciada.
+        if ($order['status'] !== 'In Progress' && $order['status'] !== 'Completed') {
+            throw ApiException::conflict('Start the route before delivering this order.', 'ORDER_NOT_STARTED');
+        }
 
         $record = $this->codes->findByOrder($orderId);
         if ($record === null) {
@@ -123,10 +127,20 @@ final class DeliveryCodeService
             throw new ApiException('CODE_LOCKED', 'Too many wrong codes. Contact the staff.', 423);
         }
 
+        // A tentativa é contada ANTES de comparar, num único UPDATE: se dois pedidos chegarem ao
+        // mesmo tempo, só entram os que couberem nas 5 tentativas (antes todos liam "0 erros").
+        if (!$this->codes->reserveAttempt($orderId, self::MAX_ATTEMPTS)) {
+            $fresh = $this->codes->findByOrder($orderId);
+            if ($fresh !== null && $fresh['used_at'] !== null) {
+                throw ApiException::conflict('This order was already delivered.', 'ALREADY_DELIVERED');
+            }
+            throw new ApiException('CODE_LOCKED', 'Too many wrong codes. Contact the staff.', 423);
+        }
+
         // hash_equals compara sempre todos os caracteres (o tempo não revela quantos acertaram).
         if (!hash_equals($record['code'], $code)) {
-            $this->codes->addFailedAttempt($orderId);
-            $left = self::MAX_ATTEMPTS - (int) $record['failed_attempts'] - 1;
+            $used = (int) ($this->codes->findByOrder($orderId)['failed_attempts'] ?? self::MAX_ATTEMPTS);
+            $left = max(0, self::MAX_ATTEMPTS - $used);
             throw ApiException::validation(
                 ['code' => "Wrong code. {$left} attempt(s) left."],
                 'The delivery code is not correct.'
@@ -139,7 +153,9 @@ final class DeliveryCodeService
             if (!$this->codes->markUsed($orderId, $now)) {
                 throw ApiException::conflict('This order was already delivered.', 'ALREADY_DELIVERED');
             }
-            $this->codes->markOrderDelivered($orderId, $now);
+            if (!$this->codes->markOrderDelivered($orderId, $now)) {
+                throw ApiException::conflict('This order can no longer be delivered.', 'ORDER_NOT_DELIVERABLE');
+            }
         });
 
         return ['order_id' => $orderId, 'status' => DeliveryCodeRepository::ORDER_DELIVERED_STATUS];

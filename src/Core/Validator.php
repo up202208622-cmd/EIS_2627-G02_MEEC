@@ -27,6 +27,14 @@ final class Validator
         return is_scalar($value) ? trim((string) $value) : '';
     }
 
+    // O valor tal como veio, sem trim(): para passwords. Quem escolhe uma password com espaços
+    // no início ou no fim tem de a conseguir escrever igual no login. Se não for texto, devolve ''.
+    public function raw(string $field): string
+    {
+        $value = $this->data[$field] ?? '';
+        return is_scalar($value) ? (string) $value : '';
+    }
+
     public function required(string $field, string $message = 'This field is required.'): self
     {
         if ($this->value($field) === '') {

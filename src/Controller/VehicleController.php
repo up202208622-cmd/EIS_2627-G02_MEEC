@@ -74,7 +74,7 @@ final class VehicleController
     // GET /api/staff/vehicles?status=pending|approved|disapproved|all
     public function list(Request $request): void
     {
-        Response::json(['vehicles' => $this->vehicles->listForStaff((string) $request->query('status', 'pending'))]);
+        Response::json(['vehicles' => $this->vehicles->listForStaff($request->queryText('status', 'pending'))]);
     }
 
     // POST /api/staff/vehicles/{id}/approve

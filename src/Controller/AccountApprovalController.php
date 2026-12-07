@@ -20,8 +20,8 @@ final class AccountApprovalController
     {
         $accounts = $this->service->list(
             $request->user,
-            (string) $request->query('role', 'courier'),
-            (string) $request->query('status', 'pending')
+            $request->queryText('role', 'courier'),
+            $request->queryText('status', 'pending')
         );
         Response::json(['accounts' => $accounts]);
     }

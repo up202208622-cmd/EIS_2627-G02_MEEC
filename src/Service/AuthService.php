@@ -52,7 +52,7 @@ final class AuthService
 
         // Confirmação da password: se vier, tem de ser igual.
         if (isset($data['password2'])) {
-            $v->rule('password2', $v->value('password2') === $v->value('password'), 'Passwords do not match.');
+            $v->rule('password2', $v->raw('password2') === $v->raw('password'), 'Passwords do not match.');
         }
 
         $email = strtolower($v->value('email'));
@@ -85,7 +85,7 @@ final class AuthService
             // Clientes ficam ativos logo; estafetas e staff esperam aprovação (módulo do Miguel).
             'status'          => $role === 'client' ? 'active' : 'pending',
             // Nunca guardamos a password: só o hash (bcrypt, com "sal" aleatório incluído).
-            'password_hash'   => password_hash($v->value('password'), PASSWORD_DEFAULT),
+            'password_hash'   => password_hash($v->raw('password'), PASSWORD_DEFAULT),
         ];
 
         $taken = $this->users->takenFields($user);
@@ -161,17 +161,17 @@ final class AuthService
         $v->required('phone')->pattern('phone', self::PHONE_RE, '9 digits, starting with 2 or 9.');
         $v->required('nif')->nif('nif');
 
-        $newPassword = (string) ($data['new_password'] ?? '');
+        $newPassword = $v->raw('new_password');
         if ($newPassword !== '') {
             $v->minLength('new_password', 8, 'At least 8 characters.')
               ->pattern('new_password', '/^(?=.*[A-Za-z])(?=.*\d)/', 'Use letters and numbers.');
             if (isset($data['new_password2'])) {
-                $v->rule('new_password2', $v->value('new_password2') === $newPassword, 'Passwords do not match.');
+                $v->rule('new_password2', $v->raw('new_password2') === $newPassword, 'Passwords do not match.');
             }
             $v->required('current_password', 'Type your current password to change it.');
             if (!$v->hasError('current_password')) {
                 $currentHash = $this->users->findPasswordHash($id) ?? '';
-                $v->rule('current_password', password_verify((string) $data['current_password'], $currentHash),
+                $v->rule('current_password', password_verify($v->raw('current_password'), $currentHash),
                     'Current password is wrong.');
             }
         }

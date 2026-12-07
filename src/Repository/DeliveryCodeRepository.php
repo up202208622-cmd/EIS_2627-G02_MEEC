@@ -56,6 +56,18 @@ final class DeliveryCodeRepository extends Repository
         );
     }
 
+    // Reserva uma tentativa de forma atómica (um só UPDATE). Devolve false se o código já está
+    // bloqueado ou já foi usado. Como a tentativa é contada ANTES de comparar o código, pedidos
+    // feitos ao mesmo tempo não conseguem experimentar mais de $max códigos no total.
+    public function reserveAttempt(int $orderId, int $max): bool
+    {
+        return $this->execute(
+            'UPDATE delivery_codes SET failed_attempts = failed_attempts + 1
+              WHERE order_id = :id AND used_at IS NULL AND failed_attempts < :max',
+            ['id' => $orderId, 'max' => $max]
+        ) === 1;
+    }
+
     public function resetFailedAttempts(int $orderId): void
     {
         $this->execute('UPDATE delivery_codes SET failed_attempts = 0 WHERE order_id = :id', ['id' => $orderId]);
@@ -70,11 +82,13 @@ final class DeliveryCodeRepository extends Repository
         ) === 1;
     }
 
-    public function markOrderDelivered(int $orderId, string $now): void
+    // "AND status = 'In Progress'": só se conclui uma encomenda cuja rota já arrancou.
+    // Devolve false se a encomenda mudou de estado entretanto (ex.: cancelada).
+    public function markOrderDelivered(int $orderId, string $now): bool
     {
-        $this->execute(
-            'UPDATE orders SET status = :status, delivered_at = :now WHERE id = :id',
+        return $this->execute(
+            'UPDATE orders SET status = :status, delivered_at = :now WHERE id = :id AND status = \'In Progress\'',
             ['status' => self::ORDER_DELIVERED_STATUS, 'now' => $now, 'id' => $orderId]
-        );
+        ) === 1;
     }
 }

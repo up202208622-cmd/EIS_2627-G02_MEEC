@@ -125,14 +125,18 @@ final class RouteService
 
     public function start(int $courierId, int $routeId): array
     {
+        // Se a rota anterior já tem tudo entregue, fecha-a primeiro (senão dava "rota já ativa" sem razão).
+        $this->routes->completeFinishedRoutes($courierId, $this->clock->nowString());
         $route = $this->ownRoute($courierId, $routeId);
         if ($route['status'] !== 'planned') {
             throw ApiException::conflict('This route has already started or finished.', 'ROUTE_NOT_PLANNED');
         }
-        if ($this->routes->hasActiveRoute($courierId)) {
+        // A verificação "já tem uma rota ativa" faz-se dentro da transação do arranque (ver RouteRepository::start).
+        $result = $this->routes->start($routeId, $courierId, $this->clock->nowString());
+        if ($result === 'active') {
             throw ApiException::conflict('You already have a route in progress. Finish it before starting another.', 'ROUTE_ALREADY_ACTIVE');
         }
-        if (!$this->routes->start($routeId, $courierId, $this->clock->nowString())) {
+        if ($result !== 'started') {
             throw ApiException::conflict('This route has already started or finished.', 'ROUTE_NOT_PLANNED');
         }
         return $this->show($courierId, $routeId);
