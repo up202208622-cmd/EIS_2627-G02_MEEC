@@ -52,7 +52,7 @@
     });
 
     // ---------- Sections (chosen by the # in the address, like the Admin page) ----------
-    var SECTIONS = ['deliveries', 'vehicles', 'history', 'profile'];
+    var SECTIONS = ['deliveries', 'routes', 'vehicles', 'history', 'profile'];
 
     function showSection() {
         var wanted = window.location.hash.replace('#', '');

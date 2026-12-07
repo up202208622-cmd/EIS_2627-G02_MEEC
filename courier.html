@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/courier.css">
+    <link rel="stylesheet" href="css/courier-routes.css">
 </head>
 <body class="courier-body">
     <a class="skip-link" href="#main">Skip to content</a>
@@ -37,6 +38,12 @@
                             <a href="#deliveries" data-section="deliveries">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg>
                                 My deliveries
+                            </a>
+                        </li>
+                        <li>
+                            <a href="#routes" data-section="routes">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M8 6h6a3 3 0 010 6H10a3 3 0 000 6h6"/></svg>
+                                Route planner
                             </a>
                         </li>
                         <li>
@@ -240,6 +247,15 @@
                 </div>
             </section>
 
+            <!-- Route planner (WP2) -->
+            <section class="courier-section" id="routes" aria-labelledby="routes-title" hidden>
+                <header class="section-head">
+                    <p class="crumb">Courier / Route planner</p>
+                    <h1 id="routes-title">Route planner</h1>
+                </header>
+                <div id="routes-root"></div>
+            </section>
+
             <!-- Vehicle documents -->
             <section class="courier-section" id="vehicles" aria-labelledby="veh-title" hidden>
                 <header class="section-head">
@@ -355,5 +371,6 @@
     <script src="js/profile.js"></script>
     <script src="js/courier-data.js"></script>
     <script src="js/courier.js"></script>
+    <script src="js/courier-routes.js"></script>
 </body>
 </html>

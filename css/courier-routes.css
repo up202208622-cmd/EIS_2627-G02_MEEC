@@ -1,0 +1,23 @@
+/* Courier page – Route planner (WP2). Classes start with "rt-". Uses the variables of css/style.css. */
+.rt-grid { display: grid; gap: 20px; grid-template-columns: 1fr; }
+@media (min-width: 960px) { .rt-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; } .rt-side .panel { position: sticky; top: 84px; } }
+.rt-col { display: grid; gap: 20px; }
+.rt-status:empty { display: none; }
+.rt-status { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 0.92rem; }
+.rt-status.is-ok { background: #e3f2f0; color: var(--primary-dark); }
+.rt-status.is-error { background: #fbe7e7; color: #c23b3b; }
+.rt-summary { margin: 10px 0; font-weight: 600; }
+.rt-summary:empty { display: none; }
+.load-text.over { color: #c23b3b; font-weight: 700; }
+.rt-routes, .rt-stops { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rt-stops { margin-top: 12px; }
+.rt-stops:empty { display: none; }
+.rt-route-open { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; background: #fff; border: 1px solid var(--line); border-radius: 10px; font: inherit; text-align: left; cursor: pointer; }
+.rt-route-open:hover, .rt-route-open:focus-visible { border-color: var(--primary); }
+.rt-meta { color: var(--ink-soft); font-size: 0.9rem; }
+.rt-stop { padding: 6px 10px; border-left: 4px solid var(--primary); background: #f4f8f8; border-radius: 6px; font-size: 0.92rem; }
+.rt-stop.rt-dropoff { border-left-color: var(--accent-dark); }
+.rt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-bottom: 6px; }
+.rt-pin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 0.85rem/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
+.rt-pin-pickup { background: var(--primary); }
+.rt-pin-dropoff { background: #b86e00; }

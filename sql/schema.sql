@@ -218,6 +218,7 @@ CREATE TABLE delivery_codes (
   code         VARCHAR(12)  NOT NULL,
   generated_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   used_at      DATETIME     NULL,
+  failed_attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,  -- codigos errados no e-POD (bloqueia aos 5)
   PRIMARY KEY (id),
   UNIQUE KEY uq_codes_order (order_id),
   UNIQUE KEY uq_codes_code (code),
@@ -412,15 +413,15 @@ INSERT INTO dispatch_offers (order_id, courier_id, distance_km, offered_at, expi
   (11, 5, 2.2, '2026-10-27 10:02:00', '2026-10-27 10:03:00', 'accepted');
 
 -- delivery_codes (WP5)
-INSERT INTO delivery_codes (order_id, code, generated_at, used_at) VALUES
-  (1, '482915', '2026-11-03 09:12:30', '2026-11-04 11:29:00'),
-  (2, '730264', '2026-11-09 15:02:30', '2026-11-10 10:14:00'),
-  (3, '159038', '2026-11-16 10:32:30', NULL),
-  (4, '864721', '2026-11-17 08:47:30', NULL),
-  (5, '307594', '2026-11-16 11:12:30', NULL),
-  (9, '925618', '2026-11-15 14:02:30', NULL),
-  (10, '618340', '2026-10-19 16:02:30', '2026-10-20 11:59:00'),
-  (11, '245807', '2026-10-27 10:02:30', '2026-10-28 09:49:00');
+INSERT INTO delivery_codes (order_id, code, generated_at, used_at, failed_attempts) VALUES
+  (1, '482915', '2026-11-03 09:12:30', '2026-11-04 11:29:00', 0),
+  (2, '730264', '2026-11-09 15:02:30', '2026-11-10 10:14:00', 0),
+  (3, '159038', '2026-11-16 10:32:30', NULL, 0),
+  (4, '864721', '2026-11-17 08:47:30', NULL, 0),
+  (5, '307594', '2026-11-16 11:12:30', NULL, 0),
+  (9, '925618', '2026-11-15 14:02:30', NULL, 0),
+  (10, '618340', '2026-10-19 16:02:30', '2026-10-20 11:59:00', 0),
+  (11, '245807', '2026-10-27 10:02:30', '2026-10-28 09:49:00', 0);
 
 -- proofs_of_delivery
 INSERT INTO proofs_of_delivery (order_id, type, file, delivered_at) VALUES
