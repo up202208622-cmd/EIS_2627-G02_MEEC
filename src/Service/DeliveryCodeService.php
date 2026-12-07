@@ -149,4 +149,20 @@ final class DeliveryCodeService
     {
         return date('Y-m-d H:i:s');
     }
+
+    // ----- Desbloquear (Staff/Admin) -----
+    // Depois de 5 códigos errados o estafeta fica bloqueado ("Contact the staff"):
+    // sem isto a entrega nunca podia ser concluída e a rota ficava aberta para sempre.
+    public function unlock(int $orderId): array
+    {
+        $record = $this->codes->findByOrder($orderId);
+        if ($record === null) {
+            throw ApiException::notFound('This order has no delivery code.', 'ORDER_NOT_FOUND');
+        }
+        if ($record['used_at'] !== null) {
+            throw ApiException::conflict('This order was already delivered.', 'ALREADY_DELIVERED');
+        }
+        $this->codes->resetFailedAttempts($orderId);
+        return ['order_id' => $orderId, 'attempts_left' => self::MAX_ATTEMPTS];
+    }
 }

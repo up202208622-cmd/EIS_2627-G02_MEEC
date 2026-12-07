@@ -56,6 +56,11 @@ final class DeliveryCodeRepository extends Repository
         );
     }
 
+    public function resetFailedAttempts(int $orderId): void
+    {
+        $this->execute('UPDATE delivery_codes SET failed_attempts = 0 WHERE order_id = :id', ['id' => $orderId]);
+    }
+
     // "AND used_at IS NULL": se dois pedidos chegarem ao mesmo tempo, só um consegue.
     public function markUsed(int $orderId, string $now): bool
     {

@@ -19,7 +19,9 @@ Corpo de `preview` e de criação: `{"vehicle_id": 1, "order_ids": [101,102]}`.
 - 422 `ROUTE_OVER_CAPACITY` (peso ou volume acima do tipo de veículo; `fields.order_ids`)
 - 404 `VEHICLE_NOT_FOUND`, `ROUTE_NOT_FOUND`
 - 409 `VEHICLE_NOT_USABLE` (não aprovado ou seguro/inspeção caducados)
-- 409 `ORDER_NOT_AVAILABLE`, `ROUTE_NOT_PLANNED`, `ROUTE_ALREADY_ACTIVE`
+- 422 `VALIDATION_ERROR` com `fields.order_ids` quando uma encomenda não pode entrar (não é tua, não está paga/aceite ou já está noutra rota)
+- 409 `ORDER_NOT_AVAILABLE` (só se outra rota a apanhar entretanto), `ROUTE_NOT_PLANNED`, `ROUTE_ALREADY_ACTIVE`
+- Nota: `preview` devolve 200 com `capacity.fits=false` quando excede a capacidade; só a criação devolve 422 `ROUTE_OVER_CAPACITY`
 
 ## OSRM
 URL e timeout em `config.php` (`osrm.url`, `osrm.timeout`). Se o OSRM não responder, a rota usa uma estimativa em linha reta ×1,3 (`source: "estimate"`, 35 km/h) e a página avisa.

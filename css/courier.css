@@ -134,7 +134,7 @@ tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
     --danger: #c23b3b;
     --danger-bg: #fbe7e7;
     --ok-bg: #e3f2f0;
-    --muted: #9fb0bf;
+    --muted: #5f7284;
     --sidebar-w: 256px;
 }
 .courier-body { background: var(--bg); }

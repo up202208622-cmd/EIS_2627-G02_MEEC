@@ -48,7 +48,7 @@
         '<ul class="rt-routes" id="rt-routes"></ul><p class="empty" id="rt-routes-empty" hidden>You have no routes yet.</p></section>' +
         '</div>' +
         '<aside class="rt-col rt-side" aria-label="Route map"><section class="panel"><h2>Map</h2>' +
-        '<div class="map-wrap"><div id="rt-map" class="map" role="img" aria-label="Map with the stops of the route"></div>' +
+        '<div class="map-wrap"><div id="rt-map" class="map" role="group" aria-label="Map with the stops of the route"></div>' +
         '<p class="map-note" id="rt-map-note" hidden>The map could not be loaded. Check your Internet connection.</p></div>' +
         '<ol class="rt-stops" id="rt-stops"></ol><p class="field-help" id="rt-map-caption">Select orders to see the route.</p></section></aside></div>';
 

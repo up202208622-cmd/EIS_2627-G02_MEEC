@@ -28,6 +28,13 @@ spl_autoload_register(function (string $class): void {
     }
 });
 
+// ----- 1b. Cabeçalhos de segurança -----
+// nosniff: o browser não "adivinha" o tipo de um ficheiro (impede que um upload seja tratado como HTML/JS).
+// X-Frame-Options: ninguém pode meter a aplicação dentro de uma moldura de outro site (clickjacking).
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
+
 // ----- 2. Configuração -----
 $configFile = __DIR__ . '/../config.php';
 if (!is_file($configFile)) {

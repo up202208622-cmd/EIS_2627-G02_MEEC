@@ -63,3 +63,8 @@ $code = (new \App\Service\DeliveryCodeService())->generate($orderId);   // strin
 ```
 
 É idempotente: chamar duas vezes para a mesma encomenda devolve o mesmo código.
+
+
+## Desbloquear o código de entrega (staff/admin)
+
+`POST /api/staff/orders/{id}/unlock-code` – repõe as 5 tentativas do código de entrega depois de o estafeta ter sido bloqueado (423 `CODE_LOCKED`). Responde `{order_id, attempts_left: 5}`. Erros: 404 `ORDER_NOT_FOUND` (sem código), 409 `ALREADY_DELIVERED`. Testes: `php tests/run_epod.php`.

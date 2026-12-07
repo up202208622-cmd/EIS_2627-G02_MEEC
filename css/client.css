@@ -22,7 +22,7 @@ small { display: block; color: var(--ink-soft); font-size: 0.8rem; }
 .btn-block { display: block; width: 100%; text-align: center; }
 
 /* ===== Estrutura (igual ao Admin) ===== */
-:root { --muted: #9fb0bf; --sidebar-w: 256px; }
+:root { --muted: #5f7284; --sidebar-w: 256px; }
 .shell { min-height: 100vh; }
 .main { min-width: 0; padding: 24px var(--gutter) 48px; }
 main { max-width: 1320px; }

@@ -1,0 +1,2 @@
+# Estas pastas nao devem ser abertas pelo browser (codigo, base de dados e testes).
+Require all denied
