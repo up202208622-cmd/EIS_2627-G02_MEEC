@@ -141,6 +141,25 @@ final class RouteRepository extends Repository
         );
     }
 
+    /** Encomendas de várias rotas de uma vez (para calcular a distância de cada uma na lista). */
+    public function ordersForRoutes(array $routeIds): array
+    {
+        if ($routeIds === []) {
+            return [];
+        }
+        $params = [];
+        $holders = [];
+        foreach (array_values($routeIds) as $i => $id) {
+            $holders[] = ':r' . $i;
+            $params['r' . $i] = (int) $id;
+        }
+        return $this->fetchAll(
+            'SELECT ' . self::ORDER_COLUMNS . ' FROM orders o WHERE o.route_id IN (' . implode(', ', $holders) . ')
+              ORDER BY o.route_id, o.route_sequence, o.id',
+            $params
+        );
+    }
+
     /** Encomendas da rota pela ordem de recolha (route_sequence). */
     public function routeOrders(int $routeId): array
     {

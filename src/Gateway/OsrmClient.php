@@ -118,6 +118,15 @@ final class OsrmClient
         ];
     }
 
+    /** Distância e tempo aproximados, sem rede (linha reta x1.3). Para listas, onde não vale a pena chamar o OSRM. */
+    public function estimateRoute(array $points): array
+    {
+        if (count($points) < 2) {
+            return ['distance_km' => 0.0, 'duration_min' => 0.0, 'geometry' => [], 'source' => 'estimate'];
+        }
+        return $this->estimate(array_values($points));
+    }
+
     /** Estimativa sem rede: linha reta entre os pontos x1.3. */
     private function estimate(array $points): array
     {

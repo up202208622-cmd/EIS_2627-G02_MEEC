@@ -230,6 +230,8 @@ $list = $routes->list($RUI)['routes'];
 check($list[0]['id'] === $res2['route']['id'] && count($list) >= 4, 'lista pelas mais recentes primeiro');
 $seen = array_values(array_filter($list, fn (array $x): bool => $x['id'] === $r1['id']))[0];
 check($seen['orders_count'] === 2 && $seen['vehicle']['type'] === 'Moto' && $seen['weight_kg'] === 14.7, 'resumo: 2 encomendas, mota, 14.7 kg');
+check($seen['vehicle']['model'] !== '' && $seen['vehicle']['license_plate'] !== '' && $seen['volume_m3'] > 0, 'a lista traz o modelo, a matrícula e o volume do veículo');
+check($seen['distance_km'] > 0 && $seen['duration_min'] > 0, 'a lista traz a distância e o tempo aproximados (' . $seen['distance_km'] . ' km)');
 $again = $routes->show($RUI, $r1['id'])['route'];
 check($again['stops'] === $r1['stops'] && $again['distance_km'] === $r1['distance_km'], 'ver a rota outra vez dá as mesmas paragens e km (ordem guardada em route_sequence)');
 expectError(404, fn () => $routes->show($SOFIA, $r1['id']), 'rota de outro estafeta', 'ROUTE_NOT_FOUND');

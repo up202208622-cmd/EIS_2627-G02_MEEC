@@ -41,7 +41,20 @@ final class RouteService
     {
         $this->routes->completeFinishedRoutes($courierId, $this->clock->nowString());
         $items = [];
-        foreach ($this->routes->listRoutes($courierId) as $r) {
+        $rows = $this->routes->listRoutes($courierId);
+        // Uma só consulta com as encomendas de todas as rotas; a distância da lista é aproximada
+        // (linha reta x1.3, sem chamar o OSRM). O traçado exato vem ao abrir a rota.
+        $byRoute = [];
+        foreach ($this->routes->ordersForRoutes(array_map(static fn (array $r): int => (int) $r['id'], $rows)) as $o) {
+            $byRoute[(int) $o['route_id']][] = $o;
+        }
+        foreach ($rows as $r) {
+            $orders = $byRoute[(int) $r['id']] ?? [];
+            $points = array_map(
+                static fn (array $s): array => ['lat' => $s['lat'], 'long' => $s['long']],
+                RoutePlanner::stops($orders, array_map(static fn (array $o): int => (int) $o['id'], $orders))
+            );
+            $approx = $this->osrm->estimateRoute($points);
             $items[] = [
                 'id'            => (int) $r['id'],
                 'status'        => $r['status'],
@@ -49,6 +62,8 @@ final class RouteService
                 'orders_count'  => (int) $r['orders_count'],
                 'weight_kg'     => (float) $r['total_weight_kg'],
                 'volume_m3'     => (float) $r['total_vol_m3'],
+                'distance_km'   => $approx['distance_km'],
+                'duration_min'  => $approx['duration_min'],
                 'created_at'    => $r['created_at'],
                 'started_at'    => $r['started_at'],
                 'completed_at'  => $r['completed_at'],

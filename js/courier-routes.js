@@ -36,11 +36,12 @@
         '<p class="field-help" id="rt-vehicle-help"></p></div>' +
         '<fieldset class="field"><legend>Orders to include</legend><ul class="order-list" id="rt-orders"></ul>' +
         '<p class="empty" id="rt-orders-empty" hidden>No paid orders are waiting for a route. Accept an offer first.</p></fieldset>' +
-        '<div class="load" id="rt-load" hidden>' +
-        '<div class="load-row"><label for="rt-w">Weight</label><progress id="rt-w" max="100" value="0"></progress><span class="load-text" id="rt-w-t"></span></div>' +
-        '<div class="load-row"><label for="rt-v">Volume</label><progress id="rt-v" max="100" value="0"></progress><span class="load-text" id="rt-v-t"></span></div></div>' +
+        '<div class="rt-load" id="rt-load" hidden>' +
+        '<div><div class="rt-meter-head"><span id="rt-w-l">Weight</span><span class="rt-meter-text" id="rt-w-t"></span></div>' +
+        '<div class="rt-track"><div class="rt-fill" id="rt-w" role="progressbar" aria-labelledby="rt-w-l" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div></div>' +
+        '<div><div class="rt-meter-head"><span id="rt-v-l">Volume</span><span class="rt-meter-text" id="rt-v-t"></span></div>' +
+        '<div class="rt-track"><div class="rt-fill" id="rt-v" role="progressbar" aria-labelledby="rt-v-l" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div></div></div>' +
         '<p class="field-error" id="rt-error" hidden></p>' +
-        '<p class="rt-summary" id="rt-summary"></p>' +
         '<div class="route-actions"><button class="btn btn-primary" id="rt-create" type="button" disabled>Create route</button>' +
         '<button class="btn btn-ghost" id="rt-clear" type="button">Clear selection</button></div>' +
         '</section>' +
@@ -50,7 +51,10 @@
         '<aside class="rt-col rt-side" aria-label="Route map"><section class="panel"><h2>Map</h2>' +
         '<div class="map-wrap"><div id="rt-map" class="map" role="group" aria-label="Map with the stops of the route"></div>' +
         '<p class="map-note" id="rt-map-note" hidden>The map could not be loaded. Check your Internet connection.</p></div>' +
-        '<ol class="rt-stops" id="rt-stops"></ol><p class="field-help" id="rt-map-caption">Select orders to see the route.</p></section></aside></div>';
+        '<dl class="rt-summary-box is-empty" id="rt-box" aria-live="polite">' +
+        '<div><dt>Distance</dt><dd id="rt-box-km">–</dd></div><div><dt>Estimated time</dt><dd id="rt-box-min">–</dd></div></dl>' +
+        '<p class="rt-summary-note" id="rt-box-note">Select orders to see the distance and time.</p>' +
+        '<ol class="rt-stops" id="rt-stops"></ol><p class="field-help" id="rt-map-caption"></p></section></aside></div>';
 
     var $ = function (id) { return document.getElementById(id); };
 
@@ -120,8 +124,14 @@
                 if (cb.checked) { st.selected[o.id] = true; } else { delete st.selected[o.id]; }
                 refreshPreview();
             });
-            var label = el('label', { for: id, text: 'Order #' + o.id + ' · ' + fmt(o.trip_km) + ' km · ' + fmt(o.weight_kg) + ' kg · ' + fmt(o.volume_m3, 2) + ' m³' });
-            ul.appendChild(el('li', {}, [cb, label]));
+            var label = el('label', { for: id, class: 'rt-order' }, [
+                cb,
+                el('span', {}, [
+                    el('strong', { text: 'Order #' + o.id }),
+                    el('span', { class: 'rt-order-meta', text: fmt(o.trip_km) + ' km · ' + fmt(o.weight_kg) + ' kg · ' + fmt(o.volume_m3, 2) + ' m³' })
+                ])
+            ]);
+            ul.appendChild(el('li', {}, [label]));
         });
     }
 
@@ -131,10 +141,19 @@
         $('rt-routes-empty').hidden = st.routes.length > 0;
         st.routes.forEach(function (r) {
             var li = el('li', { class: 'rt-route' });
+            function fact(label, value) { return el('div', {}, [el('dt', { text: label }), el('dd', { text: value })]); }
             var head = el('button', { type: 'button', class: 'rt-route-open' }, [
-                el('strong', { text: 'Route #' + r.id }),
-                el('span', { class: 'badge badge-' + (r.status === 'in_progress' ? 'in_progress' : 'initiated'), text: r.status.replace('_', ' ') }),
-                el('span', { class: 'rt-meta', text: r.orders_count + ' orders · ' + r.vehicle.license_plate + ' · ' + fmt(r.weight_kg) + ' kg' })
+                el('span', { class: 'rt-route-head' }, [
+                    el('strong', { text: 'Route #' + r.id }),
+                    el('span', { class: 'badge badge-' + r.status, text: r.status.replace('_', ' ') })
+                ]),
+                el('span', { class: 'rt-route-vehicle', text: r.vehicle.model + ' (' + r.vehicle.type + ') · ' + r.vehicle.license_plate }),
+                el('dl', { class: 'rt-facts' }, [
+                    fact('Orders', String(r.orders_count)),
+                    fact('Distance', '≈ ' + fmt(r.distance_km) + ' km'),
+                    fact('Weight', fmt(r.weight_kg) + ' kg'),
+                    fact('Volume', fmt(r.volume_m3, 2) + ' m³')
+                ])
             ]);
             head.addEventListener('click', function () { openRoute(r.id); });
             li.appendChild(head);
@@ -155,7 +174,6 @@
         $('rt-load').hidden = !v;
         if (!v || !ids.length) {
             updateLoad(v, null);
-            $('rt-summary').textContent = '';
             drawStops(null);
             return;
         }
@@ -166,8 +184,6 @@
             st.preview = data.preview;
             updateLoad(v, data.preview.capacity);
             var p = data.preview;
-            $('rt-summary').textContent = fmt(p.distance_km) + ' km · about ' + fmt(p.duration_min, 0) + ' min' +
-                (p.source === 'estimate' ? ' (estimate: the routing service is offline)' : '');
             $('rt-create').disabled = !p.capacity.fits;
             if (!p.capacity.fits) { showError(overMessage(p.capacity)); }
             drawStops(p);
@@ -180,17 +196,22 @@
         }
     }
     function overMessage(c) {
-        return 'These orders do not fit in this vehicle. ' + (c.exceeded || []).join(' and ') + ' over the limit. Remove an order or pick a larger vehicle.';
+        var what = (c.exceeded || []).join(' and the ');
+        return 'These orders do not fit in this vehicle: the ' + what + (c.exceeded && c.exceeded.length > 1 ? ' are' : ' is') + ' over the limit. Remove an order or pick a larger vehicle.';
+    }
+    function setMeter(id, textId, used, max, unit, digits) {
+        var pct = max > 0 ? (used / max) * 100 : 0;
+        var bar = $(id), text = $(textId);
+        bar.style.width = Math.min(100, pct) + '%';
+        bar.setAttribute('aria-valuenow', String(Math.min(100, Math.round(pct))));
+        bar.className = 'rt-fill' + (pct > 100 ? ' over' : (pct >= 80 ? ' warn' : ''));
+        text.textContent = fmt(used, digits) + ' / ' + fmt(max, digits) + ' ' + unit + ' · ' + fmt(pct, 0) + '%' + (pct > 100 ? ' – over the limit' : '');
+        text.className = 'rt-meter-text' + (pct > 100 ? ' over' : '');
     }
     function updateLoad(v, c) {
         if (!v) { return; }
-        var w = c ? c.weight_kg : 0, vol = c ? c.volume_m3 : 0;
-        var wp = c ? c.weight_pct : 0, vp = c ? c.volume_pct : 0;
-        $('rt-w').value = Math.min(100, wp); $('rt-v').value = Math.min(100, vp);
-        $('rt-w-t').textContent = fmt(w) + ' / ' + fmt(v.vehicle_type.max_weight_kg) + ' kg';
-        $('rt-v-t').textContent = fmt(vol, 2) + ' / ' + fmt(v.vehicle_type.max_vol_m3, 2) + ' m³';
-        $('rt-w-t').classList.toggle('over', wp > 100);
-        $('rt-v-t').classList.toggle('over', vp > 100);
+        setMeter('rt-w', 'rt-w-t', c ? c.weight_kg : 0, v.vehicle_type.max_weight_kg, 'kg', 1);
+        setMeter('rt-v', 'rt-v-t', c ? c.volume_m3 : 0, v.vehicle_type.max_vol_m3, 'm³', 2);
     }
 
     // ---------- Map ----------
@@ -206,10 +227,22 @@
         var list = $('rt-stops');
         list.innerHTML = '';
         if (st.layer) { st.layer.clearLayers(); }
+        var box = $('rt-box');
         if (!r || !r.stops || !r.stops.length) {
-            $('rt-map-caption').textContent = 'Select orders to see the route.';
+            box.className = 'rt-summary-box is-empty';
+            $('rt-box-km').textContent = '–'; $('rt-box-min').textContent = '–';
+            $('rt-box-note').textContent = 'Select orders to see the distance and time.';
+            $('rt-map-caption').textContent = '';
             return;
         }
+        box.className = 'rt-summary-box';
+        $('rt-box-km').innerHTML = ''; $('rt-box-km').appendChild(document.createTextNode(fmt(r.distance_km) + ' '));
+        $('rt-box-km').appendChild(el('small', { text: 'km' }));
+        $('rt-box-min').innerHTML = ''; $('rt-box-min').appendChild(document.createTextNode(fmt(r.duration_min, 0) + ' '));
+        $('rt-box-min').appendChild(el('small', { text: 'min' }));
+        $('rt-box-note').textContent = r.source === 'estimate'
+            ? 'Estimate in a straight line: the road routing service did not answer.'
+            : 'Along the roads, from the first pick-up to the last drop-off.';
         var pts = [];
         r.stops.forEach(function (s) {
             var text = (s.type === 'pickup' ? 'Pick up' : 'Deliver') + ' order #' + s.order_id;
@@ -224,6 +257,7 @@
         if (st.map) {
             var line = (r.geometry && r.geometry.length) ? r.geometry : pts;
             L.polyline(line, { color: '#0b7a75', weight: 4, dashArray: r.source === 'estimate' ? '6 8' : null }).addTo(st.layer);
+            st.map.invalidateSize();
             st.map.fitBounds(L.latLngBounds(line).pad(0.2));
         }
         $('rt-map-caption').textContent = r.source === 'estimate'

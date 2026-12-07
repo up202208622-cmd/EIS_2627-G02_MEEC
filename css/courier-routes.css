@@ -21,3 +21,42 @@
 .rt-pin { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; font: 700 0.85rem/1 system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); }
 .rt-pin-pickup { background: var(--primary); }
 .rt-pin-dropoff { background: #b86e00; }
+
+/* Barras de carga: verde até 80%, âmbar até 100%, vermelho acima do limite */
+.rt-load { display: grid; gap: 14px; margin: 14px 0; }
+.rt-meter-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; font-weight: 600; }
+.rt-meter-text { font-weight: 500; color: var(--ink-soft); font-size: 0.92rem; }
+.rt-meter-text.over { color: #a1281f; font-weight: 700; }
+.rt-track { height: 18px; border-radius: 999px; background: #e6eeec; overflow: hidden; }
+.rt-fill { height: 100%; width: 0; border-radius: 999px; background: #2e9b5b; transition: width .25s ease; }
+.rt-fill.warn { background: #e0a21a; }
+.rt-fill.over { background: #c0392b; }
+@media (prefers-reduced-motion: reduce) { .rt-fill { transition: none; } }
+
+/* Caixa com a distância e o tempo estimados, entre o mapa e a lista de paragens */
+.rt-summary-box { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; margin: 14px 0 0; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.rt-summary-box > div { background: #f0f6f4; padding: 12px 16px; }
+.rt-summary-box dt { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
+.rt-summary-box dd { margin: 0; font-size: 1.6rem; font-weight: 800; color: var(--primary-dark); line-height: 1.2; }
+.rt-summary-box dd small { font-size: 0.95rem; font-weight: 600; color: var(--ink-soft); }
+.rt-summary-box.is-empty dd { color: var(--ink-soft); font-weight: 600; font-size: 1.1rem; }
+.rt-summary-note { margin: 6px 2px 0; font-size: 0.85rem; color: var(--ink-soft); }
+
+/* Lista "My routes" com os detalhes de cada rota */
+.rt-route-open { display: grid; gap: 8px; }
+.rt-route-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.rt-route-vehicle { color: var(--ink-soft); font-size: 0.92rem; }
+.rt-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin: 0; }
+.rt-facts div { background: #f0f6f4; border-radius: 8px; padding: 6px 10px; }
+.rt-facts dt { font-size: 0.78rem; color: var(--ink-soft); }
+.rt-facts dd { margin: 0; font-weight: 700; }
+.rt-load[hidden] { display: none; }
+
+/* Encomenda selecionável: caixa e texto na mesma linha */
+.field label.rt-order, .rt-order { display: flex !important; gap: 12px; align-items: center; padding: 10px 14px; margin: 0 0 8px; font-weight: 400; border: 1px solid var(--line); border-radius: 12px; background: #fbfdfc; cursor: pointer; }
+.rt-order:hover, .rt-order:focus-within { border-color: var(--primary); }
+.rt-order input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); flex: none; }
+.rt-order > span { display: grid; gap: 2px; }
+.rt-order strong { font-weight: 700; }
+.rt-order-meta { color: var(--ink-soft); font-size: 0.9rem; }
+.rt-order:has(input:checked) { border-color: var(--primary); background: #eef7f5; }
