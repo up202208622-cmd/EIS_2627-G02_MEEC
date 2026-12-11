@@ -21,6 +21,12 @@ final class RouteController
         Response::json($this->routes->availableOrders((int) $request->user['id']));
     }
 
+    // GET /api/courier/orders/completed
+    public function completed(Request $request): void
+    {
+        Response::json($this->routes->completedOrders((int) $request->user['id']));
+    }
+
     // POST /api/courier/routes/preview
     public function preview(Request $request): void
     {

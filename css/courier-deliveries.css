@@ -1,0 +1,30 @@
+/* Courier – My deliveries (rota em curso, código de entrega, mapa) e histórico */
+.cd-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.cd-col { display: grid; gap: 20px; }
+@media (max-width: 960px) { .cd-grid { grid-template-columns: 1fr; } }
+
+.cd-route-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cd-vehicle { color: var(--ink-soft); font-size: 0.95rem; }
+.cd-progress { margin: 4px 0 14px; }
+
+.cd-stops { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+.cd-stop { border: 1px solid var(--line); border-left: 5px solid var(--primary); border-radius: 12px; background: #fbfdfc; padding: 10px 14px; }
+.cd-stop.cd-dropoff { border-left-color: #c77d00; }
+.cd-stop.is-done { border-left-color: #2e9b5b; background: #f1f9f4; }
+.cd-stop-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.cd-stop-n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 0.85rem; font-weight: 700; }
+.cd-dropoff .cd-stop-n { background: #a96800; }
+.cd-stop.is-done .cd-stop-n { background: #1d6b3a; }
+
+.cd-code { margin-top: 10px; }
+.cd-code label { display: block; font-weight: 600; margin-bottom: 4px; }
+.cd-code-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.cd-code input { flex: 1 1 140px; min-width: 120px; max-width: 220px; padding: 10px 12px; font: inherit; font-size: 1.15rem; letter-spacing: 0.25em; border: 1px solid #8aa0ad; border-radius: 10px; background: #fff; }
+.cd-code input:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.cd-code input[aria-invalid="true"] { border-color: #c0392b; background: #fff6f5; }
+.cd-code .field-error { min-height: 1.2em; margin: 6px 0 0; }
+
+.cd-side { position: sticky; top: 16px; }
+#cd-map { height: 420px; }
+@media (max-width: 960px) { .cd-side { position: static; } #cd-map { height: 320px; } }
+#cd-next .btn { margin-top: 6px; }

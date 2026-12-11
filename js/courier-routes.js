@@ -286,11 +286,11 @@
         if (d.status === 'planned') {
             var go = el('button', { type: 'button', class: 'btn btn-primary fleet-btn-sm', text: 'Start route' });
             go.addEventListener('click', function () {
-                run(async function () { await apiRequest('POST', '/courier/routes/' + d.id + '/start'); say('Route #' + d.id + ' started.'); await loadAll(); });
+                run(async function () { await apiRequest('POST', '/courier/routes/' + d.id + '/start'); say('Route #' + d.id + ' started.'); await loadAll(); document.dispatchEvent(new Event('routes:changed')); });
             });
             var no = el('button', { type: 'button', class: 'btn btn-outline fleet-btn-sm', text: 'Cancel route' });
             no.addEventListener('click', function () {
-                run(async function () { await apiRequest('DELETE', '/courier/routes/' + d.id); say('Route cancelled. The orders are available again.'); drawStops(null); await loadAll(); });
+                run(async function () { await apiRequest('DELETE', '/courier/routes/' + d.id); say('Route cancelled. The orders are available again.'); drawStops(null); await loadAll(); document.dispatchEvent(new Event('routes:changed')); });
             });
             row.appendChild(go); row.appendChild(no);
         }
@@ -306,6 +306,7 @@
             say('Route #' + d.id + ' created. Start it when you leave.');
             st.selected = {};
             await loadAll();
+            document.dispatchEvent(new Event('routes:changed'));
             drawStops(d); renderRouteActions(d);
         });
     });

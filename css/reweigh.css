@@ -7,12 +7,15 @@
 .rw-item, .rto-item {
     padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
-.rw-hold, .rto-item { border-color: #c9b2f3; background: #faf7ff; }
+.rw-hold, .rto-item { border-color: #e8b4ae; background: #fff8f7; }
 .rw-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .rw-meta { margin: 4px 0 10px; font-size: 0.88rem; color: var(--ink-soft); }
 .rw-pill { padding: 2px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
-.rw-pill-ok { background: #e3f2f0; color: var(--primary-dark); }
-.rw-pill-rto { background: #ece2fe; color: #5b21b6; }
+.rw-pill-initiated   { background: #e3eefb; color: #1b4f8f; }
+.rw-pill-in-progress { background: #fff1d6; color: #8a5a00; }
+.rw-pill-completed   { background: #dcf3e4; color: #1d6b3a; }
+.rw-pill-ok          { background: #e3eefb; color: #1b4f8f; }
+.rw-pill-rto { background: #fbe3e1; color: #a1281f; }
 .rw-form label { display: block; margin-bottom: 4px; font-size: 0.88rem; font-weight: 600; }
 .rw-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .rw-row input {
@@ -20,17 +23,17 @@
     border: 1px solid var(--line); border-radius: 10px;
 }
 .rw-row input[aria-invalid="true"] { border-color: #c23b3b; }
-.rw-note { margin: 0; font-size: 0.9rem; font-weight: 600; color: #5b21b6; }
+.rw-note { margin: 0; font-size: 0.9rem; font-weight: 600; color: #a1281f; }
 .rw-note-ok { color: var(--primary-dark); }
 .rw-empty { margin: 0; color: var(--ink-soft); }
 .rw-status { margin: 0 0 12px; font-size: 0.92rem; font-weight: 600; }
 .rw-status:empty { display: none; }
 .rw-ok { color: var(--primary-dark); }
-.rw-warn { padding: 10px 12px; border-radius: 10px; background: #ece2fe; color: #5b21b6; }
+.rw-warn { padding: 10px 12px; border-radius: 10px; background: #fbe3e1; color: #a1281f; }
 .rw-error { color: #b3261e; }
 
 /* Cliente */
-.rto-box { margin-bottom: 20px; padding: 18px; border-radius: 14px; border: 1px solid #c9b2f3; background: #fdfbff; }
+.rto-box { margin-bottom: 20px; padding: 18px; border-radius: 14px; border: 1px solid #e8b4ae; background: #fff8f7; }
 .rto-box h2 { margin: 0 0 12px; font-size: 1.1rem; }
 .rto-item p { margin: 8px 0; }
 .rto-lines { display: grid; gap: 4px; margin: 10px 0; }

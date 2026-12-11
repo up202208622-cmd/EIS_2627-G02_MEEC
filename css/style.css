@@ -269,3 +269,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* ===== Sprint 2: frota por tipo, por baixo das métricas da Home ===== */
 .stats-fleet { margin-top: 12px; text-align: center; font-size: 0.9rem; color: var(--ink-soft); }
 .stats-fleet strong { color: var(--ink); }
+
+/* Ligação de atribuição do mapa (Leaflet): sublinhada, para não depender só da cor */
+.leaflet-control-attribution a { text-decoration: underline; color: #0b5c9e; }

@@ -16,6 +16,10 @@
         returned: 'The client refused the extra fee. Return the parcel to the origin.'
     };
 
+    // Same colours as the status badges on the rest of the page: blue, amber, green, purple (RTO)
+    function pillClass(status) {
+        return { 'Initiated': 'initiated', 'In Progress': 'in-progress', 'Completed': 'completed', 'RTO': 'rto' }[status] || 'initiated';
+    }
     function esc(text) {
         return String(text == null ? '' : text).replace(/[&<>"']/g, function (c) {
             return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -54,7 +58,7 @@
         document.getElementById('rw-empty').hidden = parcels.length > 0;
         list.innerHTML = parcels.map(function (p) {
             var head = '<div class="rw-head"><strong>Order #' + p.order_id + '</strong>' +
-                '<span class="rw-pill rw-pill-' + (p.status === 'RTO' ? 'rto' : 'ok') + '">' + esc(p.status === 'RTO' ? 'On hold (RTO)' : p.status) + '</span></div>' +
+                '<span class="rw-pill rw-pill-' + pillClass(p.status) + '">' + esc(p.status === 'RTO' ? 'On hold (RTO)' : p.status) + '</span></div>' +
                 '<p class="rw-meta">Declared: ' + kg(p.declared_weight_kg) + ' · ' + p.declared_vol_m3 + ' m³' +
                 (p.actual_weight_kg !== null ? ' · Weighed: <strong>' + kg(p.actual_weight_kg) + '</strong>' : '') + '</p>';
 

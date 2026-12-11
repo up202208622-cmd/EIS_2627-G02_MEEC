@@ -22,7 +22,7 @@ small { display: block; color: var(--ink-soft); font-size: 0.8rem; }
 .btn-block { display: block; width: 100%; text-align: center; }
 
 /* ===== Estrutura (igual ao Admin) ===== */
-:root { --muted: #9fb0bf; --sidebar-w: 256px; }
+:root { --muted: #5f7284; --sidebar-w: 256px; }
 .shell { min-height: 100vh; }
 .main { min-width: 0; padding: 24px var(--gutter) 48px; }
 main { max-width: 1320px; }
@@ -183,9 +183,11 @@ tr.is-editing td { background: var(--primary-soft, #e6f2f1); }
 .order-head h2 { font-variant-numeric: tabular-nums; }
 .badge { padding: 3px 11px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 .badge.pending { background: var(--bg); color: var(--ink-soft); border: 1px solid var(--line); }
-.badge.initiated, .badge.progress { background: var(--accent-soft); color: var(--accent-text); }
-.badge.completed { background: var(--primary-soft); color: var(--primary-dark); }
-.badge.cancelled { background: var(--danger-soft); color: var(--danger); }
+/* Mesma paleta de estados das outras páginas: azul = aceite, âmbar = em curso, verde = concluída, vermelho = cancelada */
+.badge.initiated { background: #e3eefb; color: #1b4f8f; }
+.badge.progress  { background: #fff1d6; color: #8a5a00; }
+.badge.completed { background: #dcf3e4; color: #1d6b3a; }
+.badge.cancelled { background: #fbe3e1; color: #a1281f; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin: 0 0 20px; }
 .facts dt { color: var(--ink-soft); font-size: 0.8rem; }
 .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

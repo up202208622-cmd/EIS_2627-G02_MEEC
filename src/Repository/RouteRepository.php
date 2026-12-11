@@ -126,6 +126,20 @@ final class RouteRepository extends Repository
         );
     }
 
+    /** Entregas já concluídas pelo estafeta, das mais recentes para as mais antigas. */
+    public function completedOrders(int $courierId, int $limit): array
+    {
+        return $this->fetchAll(
+            'SELECT o.id, o.route_id, o.distance_km, o.declared_weight_kg, o.declared_vol_m3, o.actual_weight_kg,
+                    o.price_total, o.delivered_at
+               FROM orders o
+              WHERE o.courier_id = :courier AND o.status = \'Completed\'
+              ORDER BY o.delivered_at DESC, o.id DESC
+              LIMIT ' . max(1, min(200, $limit)),
+            ['courier' => $courierId]
+        );
+    }
+
     public function listRoutes(int $courierId): array
     {
         return $this->fetchAll(

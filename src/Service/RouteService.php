@@ -73,6 +73,24 @@ final class RouteService
     }
 
     /** Uma rota com paragens, capacidade e o traçado para o mapa. */
+    /** Histórico: encomendas que este estafeta já entregou (código de entrega confirmado). */
+    public function completedOrders(int $courierId): array
+    {
+        $items = [];
+        foreach ($this->routes->completedOrders($courierId, 100) as $o) {
+            $items[] = [
+                'id'           => (int) $o['id'],
+                'route_id'     => $o['route_id'] !== null ? (int) $o['route_id'] : null,
+                'trip_km'      => (float) $o['distance_km'],
+                'weight_kg'    => (float) ($o['actual_weight_kg'] ?? $o['declared_weight_kg']),
+                'volume_m3'    => (float) $o['declared_vol_m3'],
+                'price_total'  => (float) $o['price_total'],
+                'delivered_at' => $o['delivered_at'],
+            ];
+        }
+        return ['orders' => $items];
+    }
+
     public function show(int $courierId, int $routeId): array
     {
         $this->routes->completeFinishedRoutes($courierId, $this->clock->nowString());

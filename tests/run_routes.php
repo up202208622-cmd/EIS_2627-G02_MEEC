@@ -239,6 +239,12 @@ expectError(404, fn () => $routes->show($RUI, 9999), 'rota que não existe', 'RO
 expectError(404, fn () => $routes->start($SOFIA, $r1['id']), 'outro estafeta não pode arrancar a rota', 'ROUTE_NOT_FOUND');
 expectError(404, fn () => $routes->cancel($SOFIA, $r1['id']), 'outro estafeta não pode apagar a rota', 'ROUTE_NOT_FOUND');
 
+$done = $routes->completedOrders($RUI)['orders'];
+$expectedDone = array_map('intval', $db->query("SELECT id FROM orders WHERE courier_id = $RUI AND status = 'Completed' ORDER BY delivered_at DESC, id DESC")->fetchAll(PDO::FETCH_COLUMN));
+check(count($done) >= 1 && array_column($done, 'id') === $expectedDone, 'histórico: igual às encomendas Completed do Rui (' . count($done) . ')');
+check(isset($done[0]['delivered_at'], $done[0]['trip_km'], $done[0]['weight_kg']), 'histórico: traz a data de entrega, os km e o peso');
+check(array_diff(array_column($routes->completedOrders($SOFIA)['orders'], 'id'), $expectedDone) === array_column($routes->completedOrders($SOFIA)['orders'], 'id'), 'histórico: cada estafeta só vê as suas (nenhuma do Rui)');
+
 // =====================================================================
 section('Arrancar, cancelar e fechar');
 // =====================================================================
