@@ -114,167 +114,6 @@
         return docState(v.insurance_expiry_date) === 'expired' || docState(v.inspection_expiry_date) === 'expired';
     }
 
-    // One entry per document that is expired or about to expire.
-    function alertItems() {
-        var items = [];
-        data.vehicles.forEach(function (v) {
-            ['insurance', 'inspection'].forEach(function (kind) {
-                var iso = v[kind + '_expiry_date'];
-                var st = docState(iso);
-                if (st !== 'valid') {
-                    items.push({
-                        state: st,
-                        text: v.license_plate + ' · ' + (kind === 'insurance' ? 'Insurance' : 'Inspection') + ': ' + docText(iso)
-                    });
-                }
-            });
-        });
-        return items;
-    }
-
-    function renderAlerts() {
-        var items = alertItems();
-        var expired = items.filter(function (i) { return i.state === 'expired'; }).length;
-
-        // Badge in the menu
-        $('docs-badge').textContent = String(items.length);
-        $('docs-badge').classList.toggle('is-zero', items.length === 0);
-
-        // Single bar in "My deliveries"
-        var banner = $('doc-banner');
-        banner.hidden = items.length === 0;
-        banner.classList.toggle('is-critical', expired > 0);
-        if (items.length) {
-            $('doc-banner-title').textContent = expired > 0 ? 'Vehicle documents expired.' : 'Vehicle documents expiring soon.';
-            $('doc-banner-text').textContent = items.length + (items.length === 1 ? ' document needs' : ' documents need') +
-                ' to be updated to keep your vehicles approved.';
-        }
-
-        // List inside the pop-up
-        var ul = $('alert-items');
-        ul.innerHTML = '';
-        items.forEach(function (i) {
-            var li = document.createElement('li');
-            li.className = 'alert-item alert-' + i.state;
-            li.textContent = i.text;
-            ul.appendChild(li);
-        });
-    }
-
-    // Pop-up when the page opens (only if there is something to fix).
-    function openAlertDialog() {
-        var dlg = $('alert-dialog');
-        if (alertItems().length === 0 || typeof dlg.showModal !== 'function') { return; }
-        dlg.showModal();
-    }
-    $('alert-close').addEventListener('click', function () { $('alert-dialog').close(); });
-    $('alert-update').addEventListener('click', function () { $('alert-dialog').close(); });
-
-    function renderDocs() {
-        var body = $('docs-body');
-        body.innerHTML = '';
-        data.vehicles.forEach(function (v) {
-            var tr = document.createElement('tr');
-            var th = document.createElement('th');
-            th.scope = 'row';
-            th.textContent = v.license_plate;
-            tr.appendChild(th);
-
-            [v.insurance_expiry_date, v.inspection_expiry_date].forEach(function (iso) {
-                var td = document.createElement('td');
-                var span = document.createElement('span');
-                span.className = 'doc doc-' + docState(iso);
-                span.textContent = docText(iso);
-                td.appendChild(span);
-                tr.appendChild(td);
-            });
-
-            var tdA = document.createElement('td');
-            var b = document.createElement('span');
-            b.className = 'doc doc-' + (v.approval_status === 'approved' ? 'valid' : v.approval_status === 'pending' ? 'expiring' : 'expired');
-            b.textContent = APPROVAL_LABEL[v.approval_status];
-            tdA.appendChild(b);
-            tr.appendChild(tdA);
-
-            var tdB = document.createElement('td');
-            var btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'btn btn-outline';
-            btn.textContent = 'Update';
-            btn.setAttribute('aria-label', 'Update documents of ' + v.license_plate);
-            btn.addEventListener('click', function () { openDocsForm(v); });
-            tdB.appendChild(btn);
-            tr.appendChild(tdB);
-
-            body.appendChild(tr);
-        });
-        $('alert-window').textContent = String(data.alert_window_days);
-    }
-
-    var editingVehicle = null;
-    var DOC_FIELDS = ['d-insurance', 'd-insurance-doc', 'd-inspection', 'd-inspection-doc'];
-
-    function openDocsForm(v) {
-        editingVehicle = v;
-        $('docs-form').reset();
-        DOC_FIELDS.forEach(function (id) { clearError($(id)); });
-        $('docs-form-title').textContent = 'Update documents: ' + v.license_plate;
-        $('docs-form').hidden = false;
-        $('d-insurance').focus();
-    }
-
-    $('docs-cancel').addEventListener('click', function () {
-        $('docs-form').hidden = true;
-        editingVehicle = null;
-    });
-    clearErrorsOnInput($('docs-form'));
-
-    function dateError(value, current) {
-        var e = required(value);
-        if (e) { return e; }
-        if (value <= todayIso()) { return 'The new expiry date must be in the future.'; }
-        if (value < current) { return 'The new date cannot be earlier than the current one (' + formatDate(current) + ').'; }
-        return '';
-    }
-
-    function fileError(input) {
-        var f = input.files[0];
-        if (!f) { return 'Attach the certificate.'; }
-        if (f.type !== 'application/pdf' && f.type.indexOf('image/') !== 0) { return 'The file must be a PDF or an image.'; }
-        return '';
-    }
-
-    $('docs-form').addEventListener('submit', function (e) {
-        e.preventDefault();
-        if (!editingVehicle) { return; }
-        var v = editingVehicle;
-        var checks = [
-            ['d-insurance', dateError($('d-insurance').value, v.insurance_expiry_date)],
-            ['d-insurance-doc', fileError($('d-insurance-doc'))],
-            ['d-inspection', dateError($('d-inspection').value, v.inspection_expiry_date)],
-            ['d-inspection-doc', fileError($('d-inspection-doc'))]
-        ];
-        var ok = true;
-        checks.forEach(function (c) {
-            clearError($(c[0]));
-            if (c[1]) { showError($(c[0]), c[1]); ok = false; }
-        });
-        if (!ok) {
-            showMessage('Fix the highlighted fields to update the documents.', 'error');
-            return;
-        }
-
-        v.insurance_expiry_date = $('d-insurance').value;
-        v.inspection_expiry_date = $('d-inspection').value;
-        var resubmitted = v.approval_status === 'disapproved';
-        if (resubmitted) { v.approval_status = 'pending'; }   // Staff must approve it again
-        $('docs-form').hidden = true;
-        editingVehicle = null;
-        showMessage('Documents of ' + v.license_plate + ' updated. Staff has been notified' +
-            (resubmitted ? ' and will review the vehicle again.' : '.'), 'ok');
-        renderVehicles();
-    });
-
     // ---------- Vehicle ----------
     function renderVehicleSelect() {
         var select = $('vehicle-select');
@@ -297,8 +136,6 @@
     function renderVehicles() {
         renderVehicleSelect();
         renderVehicleInfo();
-        renderDocs();
-        renderAlerts();
     }
 
     function renderVehicleInfo() {
@@ -720,5 +557,4 @@
     initMap();
     renderAll();
     showSection();
-    openAlertDialog();
 })();
