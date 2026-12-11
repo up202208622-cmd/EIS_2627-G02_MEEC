@@ -1,479 +1,542 @@
-// ===== Admin page =====
-// Sprint 1: tudo estático. Os dados abaixo são de teste; no Sprint 2 vêm da base de dados.
-// Usa as funções comuns do validation.js (byId, validate, required, validEmail,
-// isValidNif, showError, clearError, clearErrorsOnInput, *_RE) e os dados do users.js
-// (DEMO_USERS, COMPANY_DOMAIN, findUser). Esses ficheiros não são alterados aqui.
+// ===== Admin page (Guilherme) – Sprint 2: ligada à API =====
+//   GET  /admin/dashboard                     estatísticas (encomendas, estafetas, veículos, ganhos, RTO)
+//   GET  /staff/accounts?role=staff&status=…  pedidos de staff (endpoints do Miguel; o admin pode)
+//   POST /staff/accounts/{id}/approve|reject
+//   GET  /admin/rates   PUT /admin/rates       tarifas (base, km, kg)
+//   GET  /admin/export/{x}  POST /admin/import/{x}   CSV (users, staff, vehicles, orders)
+//   GET/PUT /me                                perfil (formulário comum profile.js, do Gonçalo)
+// Usa apiRequest()/requireRole() do users.js e as funções do validation.js.
+// Tudo fica dentro desta função, para não chocar com os nomes dos ficheiros comuns.
+(function () {
+    'use strict';
 
-requireRole('admin');   // sem sessão de admin volta ao login (users.js)
+    const session = requireRole('admin');   // sem sessão de admin volta ao login
+    if (!session) { return; }
 
-// ===== Dados de teste =====
-const ADMIN_DATA = {
-    kpis: [
-        { label: 'Registered clients',   value: 312,  delta: '+18 this month' },
-        { label: 'Active couriers',      value: 58,   delta: '+4 this month' },
-        { label: 'Staff members',        value: 14,   delta: null }, // calculado com os pedidos pendentes
-        { label: 'Completed deliveries', value: 1240, delta: '+96 this week' }
-    ],
-    // Encomendas por dia, do mais antigo (há 6 dias) até hoje
-    ordersLast7Days: [42, 51, 38, 60, 57, 71, 64],
-    // Estados da rota, os mesmos do enunciado
-    routesToday: [
-        { key: 'initiated', label: 'Initiated',   value: 6 },
-        { key: 'progress',  label: 'In Progress', value: 12 },
-        { key: 'completed', label: 'Completed',   value: 41 },
-        { key: 'cancelled', label: 'Cancelled',   value: 3 }
-    ],
-    avgDeliveryMinutes: 32,
-    // Categorias da entidade Vehicle_Type
-    fleetByType: [
-        { type: 'Bike',  value: 21 },
-        { type: 'Moto',  value: 17 },
-        { type: 'Van',   value: 14 },
-        { type: 'Truck', value: 6 }
-    ],
-    // Pedidos feitos no Register com número STF-xxxx (ficam pendentes até o Admin aprovar)
-    staffRequests: [
-        { id: 1, name: 'Tiago Moreira', employee: 'STF-1021', email: 'tiago.moreira@couriercms.com', nif: '252601815', phone: '913482201', requested: '2026-11-06', status: 'pending' },
-        { id: 2, name: 'Beatriz Lopes', employee: 'STF-1022', email: 'beatriz.lopes@couriercms.com', nif: '259083011', phone: '926118473', requested: '2026-11-05', status: 'pending' },
-        { id: 3, name: 'Rui Fernandes', employee: 'STF-1023', email: 'rui.fernandes@couriercms.com', nif: '266131867', phone: '935007612', requested: '2026-11-04', status: 'pending' },
-        { id: 4, name: 'Joana Pires',   employee: 'STF-1024', email: 'joana.pires@couriercms.com',   nif: '209139099', phone: '918774390', requested: '2026-11-02', status: 'pending' }
-    ],
-    // Dados do perfil que não estão no users.js
-    adminExtra: { username: 'palmeida', phone: '912345678', nif: '296030821' }
-};
-
-// Além dos pedidos de exemplo, entram aqui os staff que se registaram no Register
-// (guardados no localStorage pelo users.js). Só entram depois de o Admin aprovar.
-getAccounts().filter(function (acc) { return acc.role === 'staff'; }).forEach(function (acc, i) {
-    ADMIN_DATA.staffRequests.push({
-        id: 1000 + i, name: acc.name, employee: acc.employeeNumber, email: acc.email, nif: acc.nif, phone: acc.phone,
-        requested: acc.requested, status: acc.status === 'active' ? 'approved' : acc.status, stored: true
-    });
-});
-
-// O Admin "com sessão iniciada" é a conta admin do users.js
-const currentAdmin = DEMO_USERS.find(function (user) { return user.role === 'admin'; });
-
-// ===== Utilitários =====
-function escapeHtml(text) {
-    return String(text)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
-
-function initials(name) {
-    const parts = name.trim().split(/\s+/);
-    const first = parts[0] ? parts[0][0] : '';
-    const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
-    return (first + last).toUpperCase();
-}
-
-function formatDate(iso) {
-    return new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-}
-
-function formatEuros(value) {
-    return value.toLocaleString('en-GB', { style: 'currency', currency: 'EUR' });
-}
-
-let toastTimer;
-function showToast(message) {
-    const toast = byId('toast');
-    toast.textContent = message;
-    toast.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toast.hidden = true; }, 2800);
-}
-
-function showStatus(element, message, type) {
-    element.textContent = message;
-    element.className = 'form-status ' + type;
-}
-
-// ===== Navegação entre secções (pelo # do endereço) =====
-const ADMIN_SECTIONS = ['dashboard', 'approvals', 'rates', 'profile'];
-const sideNav = byId('side-nav');
-const sideToggle = byId('side-toggle');
-
-function showSection() {
-    const wanted = window.location.hash.replace('#', '');
-    const current = ADMIN_SECTIONS.includes(wanted) ? wanted : 'dashboard';
-
-    ADMIN_SECTIONS.forEach(function (id) {
-        byId(id).hidden = (id !== current);
-    });
-    document.querySelectorAll('[data-section]').forEach(function (link) {
-        const isActive = link.dataset.section === current;
-        link.classList.toggle('active', isActive);
-        if (isActive) {
-            link.setAttribute('aria-current', 'page');
-        } else {
-            link.removeAttribute('aria-current');
-        }
-    });
-
-    // Em ecrãs pequenos, fecha o menu depois de escolher
-    sideNav.classList.remove('open');
-    sideToggle.setAttribute('aria-expanded', 'false');
-    window.scrollTo(0, 0);
-}
-
-window.addEventListener('hashchange', showSection);
-
-sideToggle.addEventListener('click', function () {
-    const isOpen = sideNav.classList.toggle('open');
-    sideToggle.setAttribute('aria-expanded', String(isOpen));
-});
-
-// ===== Dashboard =====
-function pendingCount() {
-    return ADMIN_DATA.staffRequests.filter(function (s) { return s.status === 'pending'; }).length;
-}
-
-function renderKpis() {
-    const pending = pendingCount();
-    byId('kpi-grid').innerHTML = ADMIN_DATA.kpis.map(function (k) {
-        let delta = k.delta;
-        let cls = 'kpi-delta';
-        if (delta === null) {
-            delta = pending === 0 ? 'No pending requests' : pending + ' awaiting approval';
-            if (pending > 0) { cls += ' warn'; }
-        }
-        return '<li class="kpi">' +
-            '<span class="kpi-label">' + escapeHtml(k.label) + '</span>' +
-            '<span class="kpi-value">' + k.value.toLocaleString('en-GB') + '</span>' +
-            '<span class="' + cls + '">' + escapeHtml(delta) + '</span>' +
-            '</li>';
-    }).join('');
-}
-
-function renderOrdersChart() {
-    const values = ADMIN_DATA.ordersLast7Days;
-    const max = Math.max.apply(null, values);
-    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    const days = [];
-    for (let i = values.length - 1; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        days.push(i === 0 ? 'Today' : weekdays[d.getDay()]);
-    }
-
-    byId('orders-chart').innerHTML = values.map(function (v, i) {
-        const isToday = i === values.length - 1;
-        return '<div class="bar-col">' +
-            '<div class="bar' + (isToday ? ' is-today' : '') + '" style="height:' + (v / max * 100) + '%">' +
-            '<span class="bar-value">' + v + '</span></div></div>';
-    }).join('');
-
-    const labels = document.createElement('div');
-    labels.className = 'bar-labels';
-    labels.setAttribute('aria-hidden', 'true');
-    labels.innerHTML = days.map(function (d) { return '<span>' + d + '</span>'; }).join('');
-    byId('orders-chart').after(labels);
-
-    const total = values.reduce(function (a, b) { return a + b; }, 0);
-    byId('week-total').textContent = total + ' orders';
-}
-
-function renderRoutes() {
-    const routes = ADMIN_DATA.routesToday;
-    const total = routes.reduce(function (a, r) { return a + r.value; }, 0);
-
-    byId('routes-stack').innerHTML = routes.map(function (r) {
-        return '<span class="s-' + r.key + '" style="width:' + (r.value / total * 100) + '%" title="' +
-            escapeHtml(r.label) + ': ' + r.value + '"></span>';
-    }).join('');
-
-    byId('routes-legend').innerHTML = routes.map(function (r) {
-        return '<li><i class="s-' + r.key + '"></i>' + escapeHtml(r.label) + '<strong>' + r.value + '</strong></li>';
-    }).join('');
-
-    byId('routes-total').textContent = total + ' routes';
-
-    // Taxa de conclusão = concluídas / (concluídas + canceladas)
-    const completed = routes.find(function (r) { return r.key === 'completed'; }).value;
-    const cancelled = routes.find(function (r) { return r.key === 'cancelled'; }).value;
-    const finished = completed + cancelled;
-    byId('completion-rate').textContent = finished === 0 ? '–' : Math.round(completed / finished * 100) + '%';
-    byId('avg-time').textContent = ADMIN_DATA.avgDeliveryMinutes + ' min';
-}
-
-function renderFleet() {
-    const fleet = ADMIN_DATA.fleetByType;
-    const max = Math.max.apply(null, fleet.map(function (f) { return f.value; }));
-    const total = fleet.reduce(function (a, f) { return a + f.value; }, 0);
-
-    byId('fleet-bars').innerHTML = fleet.map(function (f) {
-        return '<li><span>' + escapeHtml(f.type) + '</span>' +
-            '<div class="hbar-track"><div class="hbar-fill" style="width:' + (f.value / max * 100) + '%"></div></div>' +
-            '<strong>' + f.value + '</strong></li>';
-    }).join('');
-
-    byId('fleet-total').textContent = total + ' vehicles';
-}
-
-function renderPendingPreview() {
-    const pending = ADMIN_DATA.staffRequests.filter(function (s) { return s.status === 'pending'; });
-    if (pending.length === 0) {
-        byId('pending-preview').innerHTML = '<li class="empty">No pending requests.</li>';
-        return;
-    }
-    byId('pending-preview').innerHTML = pending.slice(0, 4).map(function (s) {
-        return '<li><span class="avatar" aria-hidden="true">' + escapeHtml(initials(s.name)) + '</span>' +
-            '<div><strong>' + escapeHtml(s.name) + '</strong><span>' + escapeHtml(s.employee) +
-            ' · ' + formatDate(s.requested) + '</span></div>' +
-            '<span class="pill pill-pending">Pending</span></li>';
-    }).join('');
-}
-
-// ===== Aprovação de staff =====
-const STATUS_LABELS = {
-    pending:  { text: 'Pending',  cls: 'pill-pending' },
-    approved: { text: 'Approved', cls: 'pill-ok' },
-    rejected: { text: 'Rejected', cls: 'pill-no' }
-};
-
-function renderStaffTable() {
-    byId('staff-rows').innerHTML = ADMIN_DATA.staffRequests.map(function (s) {
-        const st = STATUS_LABELS[s.status];
-        const done = s.status !== 'pending';
-        return '<tr data-id="' + s.id + '"' + (done ? ' class="is-done"' : '') + '>' +
-            '<td><input type="checkbox" class="row-check" aria-label="Select ' + escapeHtml(s.name) + '"' + (done ? ' disabled' : '') + '></td>' +
-            '<td><strong>' + escapeHtml(s.name) + '</strong><span class="cell-sub">' + escapeHtml(s.email) + '</span></td>' +
-            '<td>' + escapeHtml(s.employee) + '</td>' +
-            '<td>' + escapeHtml(s.nif) + '</td>' +
-            '<td>' + escapeHtml(s.phone) + '</td>' +
-            '<td>' + formatDate(s.requested) + '</td>' +
-            '<td><span class="pill ' + st.cls + '">' + st.text + '</span></td>' +
-            '<td><div class="row-actions">' +
-            (done ? '' :
-                '<button class="btn btn-primary btn-sm" type="button" data-action="approve">Approve</button>' +
-                '<button class="btn btn-danger btn-sm" type="button" data-action="reject">Reject</button>') +
-            '</div></td></tr>';
-    }).join('');
-
-    byId('no-pending').hidden = pendingCount() > 0;
-    byId('select-all').checked = false;
-    byId('select-all').disabled = pendingCount() === 0;
-    updateSelection();
-}
-
-function updateBadge() {
-    const n = pendingCount();
-    const badge = byId('pending-badge');
-    badge.textContent = n;
-    badge.classList.toggle('is-zero', n === 0);
-}
-
-function refreshStaff() {
-    renderStaffTable();
-    renderPendingPreview();
-    renderKpis();
-    updateBadge();
-}
-
-function setRequestStatus(ids, status) {
-    ADMIN_DATA.staffRequests.forEach(function (s) {
-        if (ids.includes(s.id)) {
-            s.status = status;
-            if (s.stored) { setAccountStatus(s.email, status === 'approved' ? 'active' : 'rejected'); }
-        }
-    });
-    refreshStaff();
-}
-
-function selectedIds() {
-    return Array.from(document.querySelectorAll('.row-check:checked')).map(function (cb) {
-        return Number(cb.closest('tr').dataset.id);
-    });
-}
-
-function updateSelection() {
-    const n = selectedIds().length;
-    byId('selected-count').textContent = n + ' selected';
-    byId('approve-selected').disabled = n === 0;
-}
-
-byId('staff-rows').addEventListener('click', function (event) {
-    const button = event.target.closest('button[data-action]');
-    if (!button) { return; }
-    const id = Number(button.closest('tr').dataset.id);
-    const person = ADMIN_DATA.staffRequests.find(function (s) { return s.id === id; });
-
-    if (button.dataset.action === 'approve') {
-        setRequestStatus([id], 'approved');
-        showToast(person.name + ' was approved as staff.');
-    } else {
-        setRequestStatus([id], 'rejected');
-        showToast(person.name + "'s request was rejected.");
-    }
-});
-
-byId('staff-rows').addEventListener('change', function (event) {
-    if (event.target.classList.contains('row-check')) { updateSelection(); }
-});
-
-byId('select-all').addEventListener('change', function () {
-    const checked = this.checked;
-    document.querySelectorAll('.row-check:not(:disabled)').forEach(function (cb) { cb.checked = checked; });
-    updateSelection();
-});
-
-byId('approve-selected').addEventListener('click', function () {
-    const ids = selectedIds();
-    if (ids.length === 0) { return; }
-    setRequestStatus(ids, 'approved');
-    showToast(ids.length === 1 ? '1 request approved.' : ids.length + ' requests approved.');
-});
-
-// ===== Tarifas =====
-const ratesForm = byId('rates-form');
-const ratesStatus = byId('rates-status');
-
-clearErrorsOnInput(ratesForm);
-
-function positivePrice(value) {
-    if (required(value)) { return required(value); }
-    const n = Number(value);
-    if (Number.isNaN(n)) { return 'Enter a valid number.'; }
-    return n > 0 ? '' : 'The value must be greater than zero.';
-}
-
-// O preço noturno não pode ser mais baixo do que o diurno correspondente
-function nightPrice(dayInputId) {
-    return function (value) {
-        const message = positivePrice(value);
-        if (message) { return message; }
-        return Number(value) < Number(byId(dayInputId).value) ? 'Night price cannot be lower than the day price.' : '';
+    const SECTIONS = ['dashboard', 'approvals', 'rates', 'data', 'profile'];
+    const STATUS_ORDER = ['Pending', 'Initiated', 'In Progress', 'RTO', 'Completed', 'Cancelled'];
+    const STATUS_CLASS = { 'Pending': 's-pending', 'Initiated': 's-initiated', 'In Progress': 's-progress',
+                           'RTO': 's-rto', 'Completed': 's-completed', 'Cancelled': 's-cancelled' };
+    const ENTITIES = {
+        users:    { label: 'Users (clients and couriers)',
+                    columns: 'name, username, email, phone, nif, role (client or courier), password; optional: employee_number (CRR-0000 for couriers), status (active or pending)' },
+        staff:    { label: 'Staff',
+                    columns: 'name, username, email, phone, nif, employee_number (STF-0000), password; optional: status (active or pending)' },
+        vehicles: { label: 'Vehicles',
+                    columns: 'courier_email, vehicle_type (Bike, Moto, Van, Truck), license_plate, model, insurance_expiry_date, inspection_expiry_date (YYYY-MM-DD); optional: approval_status (pending or approved)' },
+        orders:   { label: 'Orders',
+                    columns: 'client_email, origin_lat, origin_long, dest_lat, dest_long, declared_weight_kg, declared_vol_m3 (imported as Pending, not paid)' }
     };
-}
 
-function updateSimulation() {
-    const km = Math.max(0, Number(byId('sim-km').value) || 0);
-    const day = (Number(byId('day-base').value) || 0) + km * (Number(byId('day-km').value) || 0);
-    const night = (Number(byId('night-base').value) || 0) + km * (Number(byId('night-km').value) || 0);
+    const $ = function (id) { return document.getElementById(id); };
 
-    byId('sim-day').textContent = formatEuros(day);
-    byId('sim-night').textContent = formatEuros(night);
-
-    const start = byId('night-start').value || '--:--';
-    const end = byId('night-end').value || '--:--';
-    byId('sim-window').textContent = 'The night rate applies from ' + start + ' to ' + end + '.';
-}
-
-ratesForm.addEventListener('submit', function (event) {
-    event.preventDefault();   // impede o envio "normal" do formulário
-    showStatus(ratesStatus, '', '');
-
-    const ok = validate([
-        [byId('day-base'), positivePrice],
-        [byId('day-km'), positivePrice],
-        [byId('night-base'), nightPrice('day-base')],
-        [byId('night-km'), nightPrice('day-km')],
-        [byId('night-start'), required],
-        [byId('night-end'), function (v) {
-            return required(v) || (v === byId('night-start').value ? 'End time must differ from start time.' : '');
-        }]
-    ]);
-
-    if (!ok) {
-        showStatus(ratesStatus, 'Please fix the highlighted fields.', 'error');
-        return;
+    // ---------- Utilitários ----------
+    function escapeHtml(text) {
+        return String(text == null ? '' : text)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function initials(name) {
+        const parts = String(name || '').trim().split(/\s+/);
+        const first = parts[0] ? parts[0][0] : '';
+        const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+        return (first + last).toUpperCase() || '–';
+    }
+    function euros(value) {
+        return Number(value || 0).toLocaleString('en-GB', { style: 'currency', currency: 'EUR' });
+    }
+    function formatDate(text) {
+        if (!text) { return '–'; }
+        const d = new Date(String(text).replace(' ', 'T'));
+        return isNaN(d) ? text : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+    function monthLabel(ym) {
+        const d = new Date(ym + '-01T12:00:00');
+        return isNaN(d) ? ym : d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+    }
+    // Aceita "0,40" (teclado português) e "0.40".
+    function toNumber(text) {
+        const clean = String(text).trim().replace(',', '.');
+        return clean === '' || isNaN(Number(clean)) ? NaN : Number(clean);
+    }
+    function round(n, d) {
+        const f = Math.pow(10, d);
+        return Math.round((n + Number.EPSILON) * f) / f;
     }
 
-    // Simulação: no Sprint 2 as tarifas são guardadas na base de dados.
-    showStatus(ratesStatus, 'Rates saved (until the page is reloaded, as there is no database yet).', 'success');
-    showToast('Rates updated.');
-});
+    let toastTimer;
+    function showToast(message) {
+        const toast = $('toast');
+        toast.textContent = message;
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.hidden = true; }, 3000);
+    }
+    function showStatus(el, message, type) {
+        el.textContent = message;
+        el.className = 'form-status ' + (type || '');
+    }
+    // Erro geral (ex.: sem servidor) no topo da página
+    function pageError(error) {
+        const box = $('page-alert');
+        box.textContent = error.status === 0
+            ? 'Could not reach the server. Open the site through XAMPP (http://localhost/…) and try again.'
+            : error.message;
+        box.hidden = false;
+    }
 
-ratesForm.addEventListener('reset', function () {
-    // Espera que o browser reponha os valores antes de atualizar
-    setTimeout(function () {
-        ratesForm.querySelectorAll('input').forEach(clearError);
-        showStatus(ratesStatus, '', '');
+    // ---------- Utilizador na barra lateral ----------
+    function setUserName(name) {
+        $('user-name').textContent = name;
+        $('user-initials').textContent = initials(name);
+    }
+    setUserName(session.name || 'Administrator');
+
+    // ---------- Navegação entre secções (pelo # do endereço) ----------
+    const sideNav = $('side-nav');
+    const sideToggle = $('side-toggle');
+    const loaded = {};
+
+    function showSection() {
+        const wanted = window.location.hash.replace('#', '');
+        const current = SECTIONS.indexOf(wanted) !== -1 ? wanted : 'dashboard';
+        SECTIONS.forEach(function (id) { $(id).hidden = (id !== current); });
+        document.querySelectorAll('[data-section]').forEach(function (link) {
+            const active = link.dataset.section === current;
+            link.classList.toggle('active', active);
+            if (active) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+        });
+        sideNav.classList.remove('open');
+        sideToggle.setAttribute('aria-expanded', 'false');
+
+        // Cada secção vai buscar os dados à API a primeira vez que é aberta
+        if (!loaded[current]) {
+            loaded[current] = true;
+            ({ dashboard: loadDashboard, approvals: loadStaff, rates: loadRates, data: initData, profile: initMyProfile })[current]();
+        }
+    }
+    window.addEventListener('hashchange', showSection);
+    sideToggle.addEventListener('click', function () {
+        const open = sideNav.classList.toggle('open');
+        sideToggle.setAttribute('aria-expanded', String(open));
+    });
+
+    // =====================================================================
+    //  Dashboard
+    // =====================================================================
+    async function loadDashboard() {
+        try {
+            const d = await apiRequest('GET', '/admin/dashboard');
+            renderDashboard(d);
+        } catch (error) {
+            $('kpi-grid').innerHTML = '<li class="kpi"><span class="kpi-label">Statistics unavailable.</span></li>';
+            pageError(error);
+        }
+    }
+    $('refresh-dashboard').addEventListener('click', loadDashboard);
+
+    function renderDashboard(d) {
+        $('updated-at').textContent = 'Updated ' + new Date(d.generated_at.replace(' ', 'T'))
+            .toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+        const kpis = [
+            { label: 'Registered clients', value: d.accounts.clients, note: '' },
+            { label: 'Active couriers', value: d.accounts.couriers_active,
+              note: d.accounts.couriers_pending ? d.accounts.couriers_pending + ' awaiting Staff approval' : '', warn: true },
+            { label: 'Orders in transit', value: d.orders.in_transit, note: d.orders.pending + ' pending' },
+            { label: 'Completed orders', value: d.orders.completed, note: 'of ' + d.orders.total + ' orders' }
+        ];
+        $('kpi-grid').innerHTML = kpis.map(function (k) {
+            return '<li class="kpi"><span class="kpi-label">' + escapeHtml(k.label) + '</span>' +
+                '<span class="kpi-value">' + Number(k.value).toLocaleString('en-GB') + '</span>' +
+                '<span class="kpi-delta' + (k.warn && k.note ? ' warn' : '') + '">' + escapeHtml(k.note || ' ') + '</span></li>';
+        }).join('');
+
+        // Encomendas por estado (barra empilhada + legenda)
+        const total = d.orders.total || 1;
+        $('orders-total').textContent = d.orders.total + ' orders';
+        $('status-stack').innerHTML = STATUS_ORDER.map(function (s) {
+            const n = d.orders.by_status[s] || 0;
+            return n ? '<span class="' + STATUS_CLASS[s] + '" style="width:' + (n / total * 100) + '%" title="' + s + ': ' + n + '"></span>' : '';
+        }).join('');
+        $('status-legend').innerHTML = STATUS_ORDER.map(function (s) {
+            return '<li><i class="' + STATUS_CLASS[s] + '"></i>' + s + '<strong>' + (d.orders.by_status[s] || 0) + '</strong></li>';
+        }).join('');
+
+        // Ganhos por mês (últimos 6 meses com pagamentos)
+        const gains = d.monthly_gains.slice(-6);
+        barChart('gains-chart', 'gains-labels', gains.map(function (g) {
+            return { label: monthLabel(g.month), value: g.gains, text: euros(g.gains) };
+        }));
+        $('gains-total').textContent = euros(d.revenue.total) + ' in total';
+
+        // Encomendas por dia (sem encomendas na semana, mostra a mensagem em vez de barras a zero)
+        const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const weekHasOrders = d.orders_last_days.some(function (day) { return day.total > 0; });
+        barChart('orders-chart', 'orders-labels', !weekHasOrders ? [] : d.orders_last_days.map(function (day, i, all) {
+            const date = new Date(day.date + 'T12:00:00');
+            return { label: i === all.length - 1 ? 'Today' : weekdays[date.getDay()], value: day.total, text: String(day.total), today: i === all.length - 1 };
+        }));
+        $('week-total').textContent = d.orders_last_days.reduce(function (a, x) { return a + x.total; }, 0) + ' orders';
+
+        // Veículos por tipo
+        const max = Math.max.apply(null, d.vehicles_by_type.map(function (v) { return v.total; }).concat([1]));
+        $('fleet-bars').innerHTML = d.vehicles_by_type.map(function (v) {
+            return '<li><span>' + escapeHtml(v.type) + '</span><div class="hbar-track"><div class="hbar-fill" style="width:' +
+                (v.total / max * 100) + '%"></div></div><strong>' + v.total + '</strong></li>';
+        }).join('');
+        $('fleet-total').textContent = d.vehicles_by_type.reduce(function (a, v) { return a + v.total; }, 0) + ' vehicles';
+
+        $('revenue').textContent = euros(d.revenue.total);
+        $('avg-time').textContent = d.delivery.average_hours === null ? '–' : d.delivery.average_hours + ' h';
+        $('rto-rate').textContent = d.rto.rate_percent + '%';
+        $('rto-open').textContent = d.orders.on_hold;
+    }
+
+    function barChart(chartId, labelsId, bars) {
+        const chart = $(chartId);
+        if (bars.length === 0) {
+            chart.innerHTML = '<p class="empty">No orders in this period.</p>';
+            $(labelsId).innerHTML = '';
+            return;
+        }
+        const max = Math.max.apply(null, bars.map(function (b) { return b.value; }).concat([1]));
+        chart.innerHTML = bars.map(function (b) {
+            return '<div class="bar-col"><div class="bar' + (b.today ? ' is-today' : '') + '" style="height:' +
+                Math.max(b.value / max * 100, b.value > 0 ? 3 : 0) + '%"><span class="bar-value">' + escapeHtml(b.text) + '</span></div></div>';
+        }).join('');
+        $(labelsId).innerHTML = bars.map(function (b) { return '<span>' + escapeHtml(b.label) + '</span>'; }).join('');
+    }
+
+    // =====================================================================
+    //  Aprovação de staff (endpoints do Miguel)
+    // =====================================================================
+    let staffAccounts = [];
+
+    async function loadStaff() {
+        try {
+            const data = await apiRequest('GET', '/staff/accounts?role=staff&status=' + encodeURIComponent($('staff-filter').value));
+            staffAccounts = data.accounts;
+            renderStaff();
+        } catch (error) {
+            pageError(error);
+        }
+        updateBadge();
+    }
+
+    async function updateBadge() {
+        try {
+            const data = await apiRequest('GET', '/staff/accounts?role=staff&status=pending');
+            const n = data.accounts.length;
+            $('pending-badge').textContent = n;
+            $('pending-badge').classList.toggle('is-zero', n === 0);
+        } catch (error) { /* o badge fica como estava */ }
+    }
+
+    const STAFF_STATUS = {
+        pending:  { text: 'Pending', cls: 'pill-pending' },
+        active:   { text: 'Approved', cls: 'pill-ok' },
+        rejected: { text: 'Rejected', cls: 'pill-no' }
+    };
+
+    function renderStaff() {
+        $('staff-rows').innerHTML = staffAccounts.map(function (s) {
+            const st = STAFF_STATUS[s.status] || { text: s.status, cls: '' };
+            const pending = s.status === 'pending';
+            return '<tr data-id="' + s.id + '"' + (pending ? '' : ' class="is-done"') + '>' +
+                '<td><input type="checkbox" class="row-check" aria-label="Select ' + escapeHtml(s.name) + '"' + (pending ? '' : ' disabled') + '></td>' +
+                '<td><strong>' + escapeHtml(s.name) + '</strong><span class="cell-sub">' + escapeHtml(s.email) + '</span></td>' +
+                '<td>' + escapeHtml(s.employee_number || '–') + '</td>' +
+                '<td>' + escapeHtml(s.nif || '–') + '</td>' +
+                '<td>' + escapeHtml(s.phone || '–') + '</td>' +
+                '<td>' + formatDate(s.created_at) + '</td>' +
+                '<td><span class="pill ' + st.cls + '">' + st.text + '</span></td>' +
+                '<td><div class="row-actions">' + (pending
+                    ? '<button class="btn btn-primary btn-sm" type="button" data-action="approve">Approve</button>' +
+                      '<button class="btn btn-danger btn-sm" type="button" data-action="reject">Reject</button>'
+                    : '') + '</div></td></tr>';
+        }).join('');
+        $('no-staff').hidden = staffAccounts.length > 0;
+        $('select-all').checked = false;
+        $('select-all').disabled = !staffAccounts.some(function (s) { return s.status === 'pending'; });
+        updateSelection();
+    }
+
+    function selectedIds() {
+        return Array.from(document.querySelectorAll('.row-check:checked')).map(function (cb) {
+            return Number(cb.closest('tr').dataset.id);
+        });
+    }
+    function updateSelection() {
+        const n = selectedIds().length;
+        $('selected-count').textContent = n + ' selected';
+        $('approve-selected').disabled = n === 0;
+    }
+
+    async function decide(ids, action) {
+        let ok = 0;
+        let lastError = null;
+        for (const id of ids) {
+            try {
+                await apiRequest('POST', '/staff/accounts/' + id + '/' + action);
+                ok++;
+            } catch (error) {
+                lastError = error;
+            }
+        }
+        if (ok) {
+            showToast(action === 'approve'
+                ? (ok === 1 ? '1 staff account approved.' : ok + ' staff accounts approved.')
+                : 'Request rejected.');
+        }
+        if (lastError) { showToast(lastError.message); }
+        await loadStaff();
+        loaded.dashboard = false;   // o dashboard volta a carregar quando for aberto
+    }
+
+    $('staff-filter').addEventListener('change', loadStaff);
+    $('staff-rows').addEventListener('click', function (event) {
+        const button = event.target.closest('button[data-action]');
+        if (!button) { return; }
+        button.disabled = true;
+        decide([Number(button.closest('tr').dataset.id)], button.dataset.action);
+    });
+    $('staff-rows').addEventListener('change', function (event) {
+        if (event.target.classList.contains('row-check')) { updateSelection(); }
+    });
+    $('select-all').addEventListener('change', function () {
+        const checked = this.checked;
+        document.querySelectorAll('.row-check:not(:disabled)').forEach(function (cb) { cb.checked = checked; });
+        updateSelection();
+    });
+    $('approve-selected').addEventListener('click', function () {
+        const ids = selectedIds();
+        if (ids.length) {
+            this.disabled = true;
+            decide(ids, 'approve');
+        }
+    });
+
+    // =====================================================================
+    //  Tarifas
+    // =====================================================================
+    const ratesForm = $('rates-form');
+    const rateInputs = { base_fee: $('base-fee'), rate_km: $('rate-km'), rate_kg: $('rate-kg') };
+    let activeRates = null;
+    clearErrorsOnInput(ratesForm);
+
+    async function loadRates() {
+        try {
+            const data = await apiRequest('GET', '/admin/rates');
+            showRates(data);
+        } catch (error) {
+            pageError(error);
+        }
+    }
+
+    function showRates(data) {
+        activeRates = data.current;
+        fillRates();
+        $('rates-history').innerHTML = data.history.map(function (r, i) {
+            return '<tr' + (i === 0 ? ' class="is-active"' : '') + '><td>' + formatDate(r.updated_at) + (i === 0 ? ' <span class="pill pill-ok">Active</span>' : '') +
+                '</td><td>' + euros(r.base_fee) + '</td><td>' + euros(r.rate_km) + '</td><td>' + euros(r.rate_kg) +
+                '</td><td>' + escapeHtml(r.updated_by || '–') + '</td></tr>';
+        }).join('');
+    }
+
+    function fillRates() {
+        if (!activeRates) { return; }
+        rateInputs.base_fee.value = activeRates.base_fee.toFixed(2);
+        rateInputs.rate_km.value = activeRates.rate_km.toFixed(2);
+        rateInputs.rate_kg.value = activeRates.rate_kg.toFixed(2);
+        $('vol-factor').textContent = activeRates.volumetric_factor;
+        Object.values(rateInputs).forEach(clearError);
         updateSimulation();
-    }, 0);
-});
+    }
+    $('rates-reset').addEventListener('click', function () {
+        fillRates();
+        showStatus($('rates-status'), '', '');
+    });
 
-ratesForm.addEventListener('input', updateSimulation);
-byId('sim-km').addEventListener('input', updateSimulation);
-
-// ===== Perfil =====
-const profileForm = byId('profile-form');
-const profileStatus = byId('profile-status');
-
-clearErrorsOnInput(profileForm);
-
-function fillProfile() {
-    byId('adm-name').value = currentAdmin.name;
-    byId('adm-email').value = currentAdmin.email;
-    byId('adm-username').value = ADMIN_DATA.adminExtra.username;
-    byId('adm-phone').value = ADMIN_DATA.adminExtra.phone;
-    byId('adm-nif').value = ADMIN_DATA.adminExtra.nif;
-    byId('user-name').textContent = currentAdmin.name;
-    byId('user-initials').textContent = initials(currentAdmin.name);
-}
-
-profileForm.addEventListener('submit', function (event) {
-    event.preventDefault();   // impede o envio "normal" do formulário
-    showStatus(profileStatus, '', '');
-
-    const ok = validate([
-        [byId('adm-name'), function (v) {
-            return required(v) || (v.length < 3 ? 'Please write your full name.' : '');
-        }],
-        [byId('adm-username'), function (v) {
-            return required(v) || (USERNAME_RE.test(v) ? '' : 'Use 3 to 20 letters, numbers, dot or _.');
-        }],
-        // Contas Admin usam sempre o email da empresa
-        [byId('adm-email'), function (v) {
-            return validEmail(v) ||
-                (v.toLowerCase().endsWith(COMPANY_DOMAIN) ? '' : 'Admin accounts must use a ' + COMPANY_DOMAIN + ' email.');
-        }],
-        [byId('adm-phone'), function (v) {
-            return required(v) || (PHONE_RE.test(v) ? '' : '9 digits, starting with 2 or 9.');
-        }],
-        [byId('adm-nif'), function (v) {
-            return required(v) || (isValidNif(v) ? '' : 'Invalid NIF.');
-        }],
-        // A password é opcional: só se valida se for preenchida
-        [byId('adm-password'), function (v) {
-            if (v === '') { return ''; }
-            if (v.length < 8) { return 'At least 8 characters.'; }
-            if (!/[A-Za-z]/.test(v) || !/\d/.test(v)) { return 'Use letters and numbers.'; }
-            return '';
-        }],
-        [byId('adm-password2'), function (v) {
-            const password = byId('adm-password').value.trim();
-            if (password === '' && v === '') { return ''; }
-            return required(v) || (v === password ? '' : 'Passwords do not match.');
-        }]
-    ]);
-
-    if (!ok) {
-        showStatus(profileStatus, 'Please fix the highlighted fields.', 'error');
-        return;
+    function rateRule(value) {
+        const n = toNumber(value);
+        if (required(value)) { return required(value); }
+        if (isNaN(n)) { return 'Use a number, e.g. 0.40.'; }
+        if (n < 0 || n > 1000) { return 'Use a value between 0 and 1000 €.'; }
+        return round(n, 2) === n ? '' : 'Use at most 2 decimal places (cents).';
     }
 
-    const name = byId('adm-name').value.trim();
-    byId('user-name').textContent = name;
-    byId('user-initials').textContent = initials(name);
-    byId('adm-password').value = '';
-    byId('adm-password2').value = '';
+    ratesForm.addEventListener('submit', async function (event) {
+        event.preventDefault();   // impede o envio "normal" do formulário
+        const status = $('rates-status');
+        showStatus(status, '', '');
+        const ok = validate([
+            [rateInputs.base_fee, rateRule],
+            [rateInputs.rate_km, rateRule],
+            [rateInputs.rate_kg, rateRule]
+        ]);
+        if (!ok) {
+            showStatus(status, 'Please fix the highlighted fields.', 'error');
+            return;
+        }
+        try {
+            const data = await apiRequest('PUT', '/admin/rates', {
+                base_fee: toNumber(rateInputs.base_fee.value),
+                rate_km: toNumber(rateInputs.rate_km.value),
+                rate_kg: toNumber(rateInputs.rate_kg.value)
+            });
+            showRates(data);
+            showStatus(status, 'Rates saved. New orders use them from now on.', 'success');
+            showToast('Pricing rates updated.');
+        } catch (error) {
+            if (!showServerFieldErrors(error.fields, { base_fee: 'base-fee', rate_km: 'rate-km', rate_kg: 'rate-kg' })) {
+                showStatus(status, error.message, 'error');
+            }
+        }
+    });
 
-    showStatus(profileStatus, 'Your details were updated.', 'success');
-    showToast('Profile saved.');
-});
+    // Simulador: mesma fórmula e arredondamentos do PricingService (servidor)
+    function updateSimulation() {
+        const rate = {
+            base: toNumber(rateInputs.base_fee.value), km: toNumber(rateInputs.rate_km.value),
+            kg: toNumber(rateInputs.rate_kg.value), factor: activeRates ? activeRates.volumetric_factor : 200
+        };
+        const km = round(toNumber($('sim-km').value), 2);
+        const kg = round(toNumber($('sim-kg').value), 2);
+        const m3 = round(toNumber($('sim-m3').value), 3);
+        if ([rate.base, rate.km, rate.kg, km, kg, m3].some(function (n) { return isNaN(n) || n < 0; })) {
+            $('sim-lines').innerHTML = '<div><dt>Fill in valid numbers</dt><dd>–</dd></div>';
+            $('sim-total').textContent = '–';
+            return;
+        }
+        const volumetric = round(m3 * rate.factor, 2);
+        const chargeable = Math.max(kg, volumetric);
+        const base = round(rate.base, 2);
+        const distanceFee = round(km * rate.km, 2);
+        const weightFee = round(chargeable * rate.kg, 2);
+        $('sim-lines').innerHTML =
+            '<div><dt>Base fee</dt><dd>' + euros(base) + '</dd></div>' +
+            '<div><dt>Distance: ' + km + ' km × ' + euros(rate.km) + '</dt><dd>' + euros(distanceFee) + '</dd></div>' +
+            '<div><dt>Weight: MAX(' + kg + ' kg, ' + m3 + ' m³ × ' + rate.factor + ' = ' + volumetric + ' kg) = ' + chargeable +
+            ' kg × ' + euros(rate.kg) + '</dt><dd>' + euros(weightFee) + '</dd></div>';
+        $('sim-total').textContent = euros(round(base + distanceFee + weightFee, 2));
+    }
+    ['sim-km', 'sim-kg', 'sim-m3'].forEach(function (id) { $(id).addEventListener('input', updateSimulation); });
+    ratesForm.addEventListener('input', updateSimulation);
 
-// ===== Arranque =====
-byId('today').textContent = new Date().toLocaleDateString('en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-});
+    // =====================================================================
+    //  Dados CSV
+    // =====================================================================
+    function initData() {
+        $('export-list').innerHTML = Object.keys(ENTITIES).map(function (key) {
+            return '<li><span>' + ENTITIES[key].label + '</span>' +
+                '<button class="btn btn-outline btn-sm" type="button" data-export="' + key + '">Download .csv</button></li>';
+        }).join('');
+        showColumns();
+    }
 
-fillProfile();
-renderOrdersChart();
-renderRoutes();
-renderFleet();
-refreshStaff();
-updateSimulation();
-showSection();
+    function showColumns() {
+        $('import-columns').textContent = 'Columns: ' + ENTITIES[$('import-entity').value].columns + '.';
+    }
+    $('import-entity').addEventListener('change', function () {
+        showColumns();
+        resetImportMessages();
+    });
+
+    // Exportar: pede o ficheiro à API (com o cookie da sessão) e guarda-o
+    $('export-list').addEventListener('click', async function (event) {
+        const button = event.target.closest('button[data-export]');
+        if (!button) { return; }
+        button.disabled = true;
+        try {
+            const response = await fetch(API_BASE + '/admin/export/' + button.dataset.export, { credentials: 'same-origin' });
+            if (!response.ok) {
+                let message = 'Could not export the data.';
+                try { message = (await response.json()).error.message; } catch (e) { /* resposta sem JSON */ }
+                throw new Error(message);
+            }
+            const disposition = response.headers.get('Content-Disposition') || '';
+            const match = disposition.match(/filename="([^"]+)"/);
+            const blob = await response.blob();
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = match ? match[1] : button.dataset.export + '.csv';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+            showToast('File downloaded.');
+        } catch (error) {
+            showToast(error.message === 'Failed to fetch' ? 'Could not reach the server.' : error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    function resetImportMessages() {
+        showStatus($('import-status'), '', '');
+        $('import-errors-wrap').hidden = true;
+        $('import-errors').innerHTML = '';
+        clearError($('import-file'));
+    }
+
+    $('import-file').addEventListener('change', resetImportMessages);
+
+    $('import-form').addEventListener('submit', async function (event) {
+        event.preventDefault();
+        resetImportMessages();
+        const input = $('import-file');
+        const file = input.files[0];
+        if (!file) {
+            showError(input, 'Choose a .csv file.');
+            input.focus();
+            return;
+        }
+        if (!/\.csv$/i.test(file.name)) {
+            showError(input, 'The file must be a .csv (in Excel: Save as > CSV UTF-8).');
+            return;
+        }
+        if (file.size > 1024 * 1024) {
+            showError(input, 'The file is too large (maximum 1 MB).');
+            return;
+        }
+
+        const entity = $('import-entity').value;
+        const status = $('import-status');
+        showStatus(status, 'Checking ' + file.name + '…', '');
+        try {
+            const text = await file.text();
+            const result = await apiRequest('POST', '/admin/import/' + entity, { csv: text });
+            showStatus(status, result.imported + (result.imported === 1 ? ' line' : ' lines') + ' imported into ' +
+                ENTITIES[entity].label.toLowerCase() + '.', 'success');
+            showToast('Import finished.');
+            input.value = '';
+            loaded.dashboard = false;
+            if (entity === 'staff') { updateBadge(); }
+        } catch (error) {
+            if (error.fields && error.fields.rows) {
+                showStatus(status, error.message, 'error');
+                $('import-errors').innerHTML = error.fields.rows.map(function (r) {
+                    return '<tr><td>' + r.line + '</td><td>' + escapeHtml(r.field) + '</td><td>' + escapeHtml(r.message) + '</td></tr>';
+                }).join('');
+                $('import-errors-wrap').hidden = false;
+            } else if (error.fields && error.fields.file) {
+                showError(input, error.fields.file);
+                showStatus(status, 'Nothing was imported.', 'error');
+            } else {
+                showStatus(status, error.message, 'error');
+            }
+        }
+    });
+
+    // =====================================================================
+    //  Perfil (formulário comum do profile.js: GET/PUT /me)
+    // =====================================================================
+    function initMyProfile() {
+        initProfile({ root: $('profile-root'), prefix: 'pf', user: session, onSaved: setUserName });
+    }
+
+    // ---------- Arranque ----------
+    showSection();
+    updateBadge();
+})();
