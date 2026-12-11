@@ -115,7 +115,19 @@
                             </dl>
                         </fieldset>
 
-                        <button type="submit" class="btn btn-primary btn-block">Submit order</button>
+                        <!-- Preço calculado no servidor (PricingService) -->
+                        <div class="card estimate-card" aria-live="polite">
+                            <h2>Estimated price</h2>
+                            <p class="hint" id="estimate-hint">Choose the origin, the destination and at least one product to see the price.</p>
+                            <dl class="estimate-lines" id="estimate-lines" hidden>
+                                <div><dt>Base fee</dt><dd id="est-base"></dd></div>
+                                <div><dt>Distance <span id="est-km"></span></dt><dd id="est-distance"></dd></div>
+                                <div><dt>Weight <span id="est-kg"></span></dt><dd id="est-weight"></dd></div>
+                                <div class="total"><dt>Total</dt><dd id="est-total"></dd></div>
+                            </dl>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="order-submit">Submit order</button>
                     </div>
 
                     <div class="card map-card">
@@ -207,7 +219,7 @@
                     <div class="table-scroll">
                         <table>
                             <thead>
-                            <tr><th>Order</th><th>Origin</th><th>Destination</th><th>Products</th><th>Courier</th><th>Vehicle</th><th>Date</th><th>Status</th></tr>
+                            <tr><th>Order</th><th>Origin</th><th>Destination</th><th>Products</th><th>Courier</th><th>Vehicle</th><th>Date</th><th class="num">Price</th><th>Status</th></tr>
                             </thead>
                             <tbody id="history-rows"></tbody>
                         </table>
@@ -223,6 +235,24 @@
         </main>
     </div>
 </div>
+
+<!-- WP1: pagamento com o MockGateway (o conteúdo muda com o modo: remote / local) -->
+<dialog id="pay-dialog" class="pay-dialog" aria-labelledby="pay-title">
+    <h2 id="pay-title">Pay order</h2>
+    <p class="pay-amount" id="pay-amount"></p>
+    <div id="pay-remote" hidden>
+        <p>Open the MockGateway page, choose the payment result and come back to this tab. We check the payment automatically.</p>
+        <a class="btn btn-primary btn-block" id="pay-link" href="#" target="_blank" rel="noopener">Open payment page</a>
+        <button type="button" class="btn btn-ghost btn-block" id="pay-check">I have paid – check now</button>
+    </div>
+    <div id="pay-local" hidden>
+        <p class="hint">Test mode: MockGateway is not configured, so the payment is simulated here.</p>
+        <button type="button" class="btn btn-primary btn-block" data-simulate="paid">Approve payment</button>
+        <button type="button" class="btn btn-ghost btn-block" data-simulate="failed">Decline payment</button>
+    </div>
+    <p class="pay-status" id="pay-status" role="status"></p>
+    <button type="button" class="btn btn-ghost btn-block" id="pay-close">Close</button>
+</dialog>
 
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="js/validation.js"></script>
