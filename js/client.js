@@ -557,6 +557,11 @@ function renderOrders() {
                     <div><dt>Payment</dt><dd>${paymentLabel(o)}</dd></div>
                 </dl>
                 ${stepper(o.status)}
+                ${o.courier && (o.status === "Initiated" || o.status === "In Progress") ? `
+                <div class="order-actions">
+                    <button type="button" class="btn btn-ghost" data-code="${o.id}">Download delivery code (.txt)</button>
+                    <p class="hint">Give this code to the courier only when you receive the parcel.</p>
+                </div>` : ""}
                 ${o.status === "Pending" && !o.paid ? `
                 <div class="order-actions">
                     <button type="button" class="btn btn-primary" data-pay="${o.id}">Pay ${money(o.price_total)}</button>
@@ -599,6 +604,11 @@ $("active-list").addEventListener("click", async (e) => {
         startPayment(orders.find((o) => o.id === Number(payBtn.dataset.pay)));
         return;
     }
+    const codeBtn = e.target.closest("[data-code]");
+    if (codeBtn) {
+        downloadDeliveryCode(Number(codeBtn.dataset.code));
+        return;
+    }
     const cancelBtn = e.target.closest("[data-cancel]");
     if (!cancelBtn) return;
     const id = Number(cancelBtn.dataset.cancel);
@@ -611,6 +621,30 @@ $("active-list").addEventListener("click", async (e) => {
         toast(err.message);
     }
 });
+
+/* WP5: descarrega o ficheiro .txt com o código de 6 dígitos (GET /orders/{id}/delivery-code).
+   O código só existe depois de um estafeta aceitar a encomenda. */
+async function downloadDeliveryCode(id) {
+    try {
+        const response = await fetch(`${API_BASE}/orders/${id}/delivery-code`, { credentials: "same-origin" });
+        if (!response.ok) {
+            let message = "Could not download the delivery code.";
+            try { message = (await response.json()).error.message || message; } catch (_) { /* resposta sem JSON */ }
+            throw new Error(message);
+        }
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `delivery-code-order-${id}.txt`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        toast(`Delivery code for order #${id} downloaded.`);
+    } catch (err) {
+        toast(err.message);
+    }
+}
 
 /* ---------- WP1: pagamento com o MockGateway ---------- */
 /* 1. POST /orders/{id}/pay cria o pagamento (o valor vem da BD, não da página).
