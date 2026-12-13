@@ -59,9 +59,9 @@
     var $ = function (id) { return document.getElementById(id); };
 
     function say(text, kind) {
-        var s = $('rt-status');
-        s.textContent = text || '';
-        s.className = 'rt-status' + (text ? ' is-' + (kind || 'ok') : '');
+        // Pop-up fixo no topo: o aviso vê-se onde quer que a pessoa esteja na página.
+        $('rt-status').textContent = '';
+        notify(text, kind);
     }
     function showError(text) { var e = $('rt-error'); e.textContent = text || ''; e.hidden = !text; }
     function errText(e) {

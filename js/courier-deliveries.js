@@ -37,9 +37,8 @@
         return d.toLocaleDateString('en-GB') + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     }
     function say(text, kind) {
-        var s = $('cd-status');
-        s.textContent = text || '';
-        s.className = 'rt-status' + (kind ? ' is-' + kind : '');
+        $('cd-status').textContent = '';
+        notify(text, kind);
     }
 
     // ---------- Skeleton ----------
@@ -366,8 +365,6 @@
             say('Order #' + orderId + ' delivered.', 'ok');
             await load();
             if (historyRoot) { loadHistory(); }
-            $('cd-status').setAttribute('tabindex', '-1');
-            $('cd-status').focus();
         } catch (err) {
             if (err.fields && err.fields.pod && widget) {
                 widget.error.textContent = err.fields.pod;

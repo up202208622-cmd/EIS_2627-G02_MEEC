@@ -65,7 +65,11 @@ for ($i = 1; $i <= 5; $i++) {
     expectError(422, fn () => $svc->confirmDelivery(3, '11111' . $i, $rui, testPod()), "código errado $i");
 }
 expectError(423, fn () => $svc->confirmDelivery(3, '159038', $rui, testPod()), 'à 6.ª tentativa, mesmo o código certo está bloqueado', 'CODE_LOCKED');
+$overview = fn (int $id) => array_values(array_filter((new App\Service\StaffOverviewService())->overview()['orders'], fn ($x) => $x['id'] === $id))[0];
+check($overview(3)['code_locked'] === true, 'o Staff vê a encomenda 3 com o código bloqueado');
+check($overview(5)['code_locked'] === false, 'uma encomenda sem erros não aparece bloqueada');
 $u = $svc->unlock(3);
+check($overview(3)['code_locked'] === false, 'depois de desbloquear já não aparece bloqueada');
 check($u['attempts_left'] === 5, 'Staff desbloqueia: voltam as 5 tentativas');
 $r = $svc->confirmDelivery(3, '159038', $rui, testPod());
 check(is_array($r), 'depois de desbloquear, o código certo conclui a entrega');

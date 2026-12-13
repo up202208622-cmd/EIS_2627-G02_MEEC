@@ -32,6 +32,9 @@ final class StaffOverviewService
                 'dest_long'   => (float) $o['dest_long'],
                 'weight_kg'   => (float) ($o['actual_weight_kg'] ?? $o['declared_weight_kg']),
                 'attempt'     => (int) $o['attempt'],
+                // Código de entrega bloqueado (5 códigos errados): o Staff pode desbloquear.
+                'code_locked' => $o['code_failed_attempts'] !== null && $o['code_used_at'] === null
+                                 && (int) $o['code_failed_attempts'] >= DeliveryCodeService::MAX_ATTEMPTS,
                 'route_id'    => $o['route_id'] === null ? null : (int) $o['route_id'],
                 'created_at'  => $o['created_at'],
                 'delivered_at' => $o['delivered_at'],

@@ -117,8 +117,8 @@
     // =====================================================
     function setStatus(message, isError) {
         const status = byId('fleet-status');
-        status.textContent = message;
-        status.className = 'fleet-status' + (message ? (isError ? ' is-error' : ' is-ok') : '');
+        status.textContent = '';
+        notify(message, isError ? 'error' : 'ok');
     }
 
     function todayIso() {

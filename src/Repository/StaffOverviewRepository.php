@@ -14,10 +14,12 @@ final class StaffOverviewRepository extends Repository
         return $this->fetchAll(
             'SELECT o.id, o.status, o.route_id, o.route_sequence, o.origin_lat, o.origin_long, o.dest_lat, o.dest_long,
                     o.declared_weight_kg, o.actual_weight_kg, o.attempt, o.created_at, o.delivered_at,
-                    c.name AS client_name, k.name AS courier_name
+                    c.name AS client_name, k.name AS courier_name,
+                    d.failed_attempts AS code_failed_attempts, d.used_at AS code_used_at
                FROM orders o
                JOIN users c ON c.id = o.client_id
                LEFT JOIN users k ON k.id = o.courier_id
+               LEFT JOIN delivery_codes d ON d.order_id = o.id
               ORDER BY o.id DESC
               LIMIT ' . self::LIMIT
         );

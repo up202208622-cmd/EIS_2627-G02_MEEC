@@ -201,9 +201,12 @@ function renderOrders() {
             '<td>' + (o.courier ? escapeHtml(o.courier) : '<span class="cell-sub">–</span>') + '</td>' +
             '<td class="nowrap">' + formatDateTime(o.created_at) + '</td>' +
             '<td>' + statusBadge(orderKey(o.status)) + '</td>' +
-            '<td>' + (findPod(o.id)
+            '<td class="nowrap">' + (findPod(o.id)
                 ? '<button class="btn btn-ghost btn-sm" type="button" data-pod="' + o.id + '" aria-label="View e-POD of order #' + o.id + '">e-POD</button>'
-                : '') + '</td>' +
+                : '') +
+                (o.code_locked
+                    ? '<button class="btn btn-primary btn-sm" type="button" data-unlock="' + o.id + '" aria-label="Unlock the delivery code of order #' + o.id + '">Unlock code</button>'
+                    : '') + '</td>' +
             '</tr>';
     }).join('');
 
@@ -213,7 +216,21 @@ function renderOrders() {
 orderSearch.addEventListener('input', renderOrders);
 orderStatus.addEventListener('change', renderOrders);
 
-byId('order-rows').addEventListener('click', function (event) {
+byId('order-rows').addEventListener('click', async function (event) {
+    const unlock = event.target.closest('[data-unlock]');
+    if (unlock) {
+        const id = Number(unlock.dataset.unlock);
+        unlock.disabled = true;
+        try {
+            await apiRequest('POST', '/staff/orders/' + id + '/unlock-code');
+            toast('Order #' + id + ': delivery code unlocked. The courier can try again.');
+            await load();
+        } catch (err) {
+            unlock.disabled = false;
+            toast(err.message);
+        }
+        return;
+    }
     const btn = event.target.closest('[data-goto-route]');
     if (btn) {
         selectRoute(Number(btn.dataset.gotoRoute));

@@ -41,8 +41,8 @@
     var status = document.getElementById('rw-status');
 
     function setStatus(text, type) {
-        status.textContent = text;
-        status.className = 'rw-status' + (type ? ' rw-' + type : '');
+        status.textContent = '';
+        notify(text, type);
     }
 
     async function load() {
