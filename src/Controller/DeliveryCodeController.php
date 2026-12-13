@@ -20,11 +20,12 @@ final class DeliveryCodeController
         Response::textFile($file['filename'], $file['content']);
     }
 
-    // POST /api/orders/{id}/epod  { "code": "123456" }  (estafeta da encomenda)
+    // POST /api/orders/{id}/epod  { "code": "123456", "pod": { "type": "signature", "image": "data:image/png;base64,..." } }
+    // (estafeta da encomenda) – o código e a prova de entrega (e-POD) vão juntos.
     public function confirm(Request $request): void
     {
         // Uma lista ou um objeto no lugar do código dava erro 500; agora text() devolve '' e a validação responde 422.
-        $result = $this->codes->confirmDelivery($request->intParam('id'), $request->text('code'), $request->user);
+        $result = $this->codes->confirmDelivery($request->intParam('id'), $request->text('code'), $request->user, $request->input('pod'));
         Response::json($result);
     }
 

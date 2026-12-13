@@ -10,7 +10,8 @@ use App\Repository\DeliveryCodeRepository;
 // Funciona como o código de levantamento de uma encomenda nos cacifos:
 //   1. Quando o estafeta aceita a encomenda, gera-se um código de 6 dígitos (generate).
 //   2. O cliente descarrega o código num .txt (fileForClient).
-//   3. Na entrega, o cliente diz o código ao estafeta, que o escreve no e-POD (confirmDelivery).
+//   3. Na entrega, o cliente diz o código ao estafeta, que o escreve junto com o e-POD (assinatura ou foto).
+//      A prova fica guardada em proofs_of_delivery (confirmDelivery).
 //      Se bater certo, a encomenda passa a entregue. Assim fica provado que
 //      a encomenda chegou à pessoa certa.
 final class DeliveryCodeService
@@ -18,8 +19,10 @@ final class DeliveryCodeService
     public const CODE_LENGTH = 6;
     public const MAX_ATTEMPTS = 5;
 
-    public function __construct(private readonly DeliveryCodeRepository $codes = new DeliveryCodeRepository())
-    {
+    public function __construct(
+        private readonly DeliveryCodeRepository $codes = new DeliveryCodeRepository(),
+        private readonly ProofStorage $proofs = new ProofStorage()
+    ) {
     }
 
     // ----- 1. Gerar (chamado pelo módulo do Miguel quando o estafeta aceita) -----
@@ -93,7 +96,10 @@ final class DeliveryCodeService
     }
 
     // ----- 3. Validar no e-POD (estafeta) -----
-    public function confirmDelivery(int $orderId, string $code, array $courier): array
+    /**
+     * @param array|null $pod  e-POD: ['type' => 'signature'|'photo', 'image' => 'data:image/png;base64,...']
+     */
+    public function confirmDelivery(int $orderId, string $code, array $courier, mixed $pod = null): array
     {
         $order = $this->codes->findOrder($orderId);
         if ($order === null || (int) $order['courier_id'] !== (int) $courier['id']) {
@@ -103,6 +109,12 @@ final class DeliveryCodeService
         $code = trim($code);
         if (preg_match('/^\d{' . self::CODE_LENGTH . '}$/', $code) !== 1) {
             throw ApiException::validation(['code' => 'The code has ' . self::CODE_LENGTH . ' digits.']);
+        }
+
+        // A prova de entrega (e-POD) é obrigatória e valida-se ANTES de gastar uma tentativa do código.
+        $proof = $this->proofs->parse($pod);
+        if (isset($proof['error'])) {
+            throw ApiException::validation(['pod' => $proof['error']]);
         }
 
         // Encomendas canceladas ou em devolução (RTO) já não podem ser entregues.
@@ -147,16 +159,26 @@ final class DeliveryCodeService
             );
         }
 
-        // As duas mudanças juntas numa transação: ou ficam as duas, ou nenhuma.
+        // As três mudanças juntas numa transação: ou ficam todas, ou nenhuma
+        // (se falhar, o ficheiro da prova também é apagado).
         $now = self::now();
-        $this->codes->transaction(function () use ($orderId, $now): void {
-            if (!$this->codes->markUsed($orderId, $now)) {
-                throw ApiException::conflict('This order was already delivered.', 'ALREADY_DELIVERED');
-            }
-            if (!$this->codes->markOrderDelivered($orderId, $now)) {
-                throw ApiException::conflict('This order can no longer be delivered.', 'ORDER_NOT_DELIVERABLE');
-            }
-        });
+        $file = $this->proofs->store($proof['bytes'], $proof['ext']);
+        try {
+            $this->codes->transaction(function () use ($orderId, $now, $proof, $file): void {
+                if (!$this->codes->markUsed($orderId, $now)) {
+                    throw ApiException::conflict('This order was already delivered.', 'ALREADY_DELIVERED');
+                }
+                if (!$this->codes->markOrderDelivered($orderId, $now)) {
+                    throw ApiException::conflict('This order can no longer be delivered.', 'ORDER_NOT_DELIVERABLE');
+                }
+                if (!$this->codes->createProof($orderId, $proof['type'], $file, $now)) {
+                    throw ApiException::conflict('This order already has a proof of delivery.', 'ALREADY_DELIVERED');
+                }
+            });
+        } catch (\Throwable $e) {
+            $this->proofs->delete($file);
+            throw $e;
+        }
 
         return ['order_id' => $orderId, 'status' => DeliveryCodeRepository::ORDER_DELIVERED_STATUS];
     }

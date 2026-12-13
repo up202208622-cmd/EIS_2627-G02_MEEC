@@ -134,6 +134,9 @@ function showSection() {
     if (currentSection === 'routes' && typeof window.onRoutesSectionShown === 'function') {
         window.onRoutesSectionShown();
     }
+    if (currentSection === 'epod' && typeof window.onEpodSectionShown === 'function') {
+        window.onEpodSectionShown();
+    }
 }
 
 window.addEventListener('hashchange', showSection);

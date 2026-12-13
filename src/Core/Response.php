@@ -43,4 +43,17 @@ final class Response
         echo $content;
         exit;
     }
+
+    // Imagem guardada no servidor (e-POD). "nosniff" impede o browser de a tratar como outra coisa;
+    // "private" porque só o Staff/Admin a pode ver.
+    public static function imageFile(string $path, string $mime): never
+    {
+        http_response_code(200);
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=300');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+        exit;
+    }
 }

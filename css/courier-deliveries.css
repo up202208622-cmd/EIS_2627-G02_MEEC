@@ -30,3 +30,15 @@
 #cd-next .btn { margin-top: 6px; }
 
 .cd-planned { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #e3e9ee; }
+
+/* e-POD: assinatura ou foto */
+.cd-pod { border: 1px solid #c9d5dd; border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
+.cd-pod legend { font-weight: 600; padding: 0 6px; }
+.cd-pod-choice { display: flex; gap: 16px; margin-bottom: 8px; }
+.cd-pod .cd-pod-opt { display: inline-flex !important; align-items: center; gap: 8px; margin: 0; font-weight: 500; width: auto; flex: 0 0 auto; justify-content: flex-start; }
+.cd-pod .cd-pod-opt input { width: 18px; height: 18px; min-width: 0; max-width: none; margin: 0; padding: 0; flex: none; }
+.cd-pod-choice { justify-content: flex-start; }
+.cd-pod-sig canvas { display: block; width: 100%; max-width: 480px; aspect-ratio: 8 / 3; border: 2px dashed #8aa0ad; border-radius: 10px; background: #fff; touch-action: none; cursor: crosshair; }
+.cd-pod-sig .btn { margin-top: 8px; }
+.cd-pod-photo label { display: block; font-weight: 500; margin-bottom: 4px; }
+.cd-pod .field-error { min-height: 1.2em; margin: 6px 0 0; }

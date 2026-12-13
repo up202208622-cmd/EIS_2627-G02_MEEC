@@ -3,7 +3,7 @@
 //   GET  /courier/routes                 my routes (to find the one in progress)
 //   GET  /courier/routes/{id}            stops, vehicle, distance, one status per order
 //   GET  /courier/routes/available       orders I accepted that are not in a route yet
-//   POST /orders/{id}/epod  {code}       confirms the delivery with the 6-digit code the client holds
+//   POST /orders/{id}/epod  {code, pod}  confirms the delivery: the 6-digit code the client holds + the e-POD (signature or photo)
 //   GET  /courier/orders/completed       history
 // Needs in courier.html: <div id="deliveries-root"></div> and <div id="history-root"></div>.
 (function () {
@@ -153,6 +153,95 @@
         box.appendChild(ol);
     }
 
+    // ---------- e-POD (proof of delivery): signature drawn on screen, or a photo ----------
+    var pods = {};   // order id -> widget currently on screen
+
+    function podWidget(id) {
+        var w = { drawn: false, photo: null, type: 'signature' };
+        var box = el('fieldset', { class: 'cd-pod' });
+        box.appendChild(el('legend', { text: 'Proof of delivery' }));
+
+        var choice = el('div', { class: 'cd-pod-choice' });
+        [['signature', 'Signature'], ['photo', 'Photo']].forEach(function (t, i) {
+            var rid = id + '-type-' + t[0];
+            var input = el('input', { type: 'radio', name: id + '-type', id: rid, value: t[0] });
+            if (i === 0) { input.checked = true; }
+            input.addEventListener('change', function () { w.type = t[0]; sync(); });
+            choice.appendChild(el('label', { for: rid, class: 'cd-pod-opt' }, [input, el('span', { text: t[1] })]));
+        });
+        box.appendChild(choice);
+
+        // signature
+        var sig = el('div', { class: 'cd-pod-sig' });
+        var canvas = el('canvas', { width: '480', height: '180', id: id + '-canvas', role: 'img', 'aria-label': 'Signature area. Draw the recipient signature with a finger or the mouse. Use the Photo option if you cannot draw.' });
+        var ctx = canvas.getContext('2d');
+        function paintBackground() { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.strokeStyle = '#111'; }
+        paintBackground();
+        var drawing = false;
+        function pos(ev) {
+            var r = canvas.getBoundingClientRect();
+            return [(ev.clientX - r.left) * canvas.width / r.width, (ev.clientY - r.top) * canvas.height / r.height];
+        }
+        canvas.addEventListener('pointerdown', function (ev) {
+            drawing = true; canvas.setPointerCapture(ev.pointerId);
+            var p = pos(ev); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(p[0] + 0.1, p[1] + 0.1); ctx.stroke(); w.drawn = true;
+        });
+        canvas.addEventListener('pointermove', function (ev) { if (!drawing) { return; } var p = pos(ev); ctx.lineTo(p[0], p[1]); ctx.stroke(); });
+        ['pointerup', 'pointercancel'].forEach(function (n) { canvas.addEventListener(n, function () { drawing = false; }); });
+        var clear = el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Clear signature' });
+        clear.addEventListener('click', function () { paintBackground(); w.drawn = false; });
+        sig.appendChild(canvas);
+        sig.appendChild(clear);
+        box.appendChild(sig);
+
+        // photo
+        var photo = el('div', { class: 'cd-pod-photo', hidden: '' });
+        var file = el('input', { type: 'file', accept: 'image/png,image/jpeg', id: id + '-file', 'aria-describedby': id + '-pod-error' });
+        photo.appendChild(el('label', { for: id + '-file', text: 'Photo of the parcel at the door' }));
+        photo.appendChild(file);
+        file.addEventListener('change', function () {
+            w.photo = null;
+            if (file.files && file.files[0]) { shrink(file.files[0]).then(function (url) { w.photo = url; }).catch(function () { w.photo = null; }); }
+        });
+        box.appendChild(photo);
+
+        box.appendChild(el('p', { class: 'field-error', id: id + '-pod-error', role: 'alert' }));
+
+        function sync() { sig.hidden = w.type !== 'signature'; photo.hidden = w.type !== 'photo'; }
+        sync();
+
+        w.el = box;
+        w.error = box.querySelector('#' + id + '-pod-error');
+        w.value = function () {
+            if (w.type === 'signature') {
+                return w.drawn ? { type: 'signature', image: canvas.toDataURL('image/png') } : null;
+            }
+            return w.photo ? { type: 'photo', image: w.photo } : null;
+        };
+        return w;
+    }
+
+    // Resize the photo to at most 1280 px and re-encode as JPEG (keeps it well under the 1.5 MB limit).
+    function shrink(file) {
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onerror = reject;
+            reader.onload = function () {
+                var img = new Image();
+                img.onerror = reject;
+                img.onload = function () {
+                    var k = Math.min(1, 1280 / Math.max(img.width, img.height));
+                    var c = document.createElement('canvas');
+                    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    resolve(c.toDataURL('image/jpeg', 0.8));
+                };
+                img.src = reader.result;
+            };
+            reader.readAsDataURL(file);
+        });
+    }
+
     function deliveryForm(o) {
         var id = 'cd-code-' + o.id;
         var form = el('form', { class: 'cd-code', novalidate: '', 'data-order': String(o.id) });
@@ -164,6 +253,8 @@
         }));
         row.appendChild(el('button', { class: 'btn btn-primary', type: 'submit', text: 'Confirm delivery' }));
         form.appendChild(row);
+        pods[o.id] = podWidget(id);
+        form.insertBefore(pods[o.id].el, form.firstChild);
         form.appendChild(el('p', { class: 'field-help', id: id + '-help', text: 'Ask the person receiving the parcel for the code. You never see it before.' }));
         form.appendChild(el('p', { class: 'field-error', id: id + '-error', role: 'alert' }));
         return form;
@@ -250,7 +341,7 @@
         e.preventDefault();
         if (st.busy) { return; }
         var orderId = form.getAttribute('data-order');
-        var input = form.querySelector('input');
+        var input = form.querySelector('input[inputmode="numeric"]');
         var error = $(input.id + '-error');
         var code = input.value.trim();
         error.textContent = '';
@@ -261,23 +352,34 @@
             input.focus();
             return;
         }
+        var widget = pods[orderId];
+        var pod = widget ? widget.value() : null;
+        if (widget) { widget.error.textContent = ''; }
+        if (!pod) {
+            widget.error.textContent = widget.type === 'signature' ? 'Ask the recipient to sign, or choose Photo.' : 'Choose a photo of the parcel at the door.';
+            return;
+        }
         st.busy = true;
-        form.querySelector('button').disabled = true;
+        form.querySelector('button[type="submit"]').disabled = true;
         try {
-            await apiRequest('POST', '/orders/' + orderId + '/epod', { code: code });
+            await apiRequest('POST', '/orders/' + orderId + '/epod', { code: code, pod: pod });
             say('Order #' + orderId + ' delivered.', 'ok');
             await load();
             if (historyRoot) { loadHistory(); }
             $('cd-status').setAttribute('tabindex', '-1');
             $('cd-status').focus();
         } catch (err) {
-            var msg = (err.fields && err.fields.code) || ERRORS[err.code] || err.message;
-            error.textContent = msg;
-            input.setAttribute('aria-invalid', 'true');
-            input.focus();
+            if (err.fields && err.fields.pod && widget) {
+                widget.error.textContent = err.fields.pod;
+            } else {
+                var msg = (err.fields && err.fields.code) || ERRORS[err.code] || err.message;
+                error.textContent = msg;
+                input.setAttribute('aria-invalid', 'true');
+                input.focus();
+            }
         } finally {
             st.busy = false;
-            var btn = form.querySelector('button');
+            var btn = form.querySelector('button[type="submit"]');
             if (btn) { btn.disabled = false; }
         }
     });

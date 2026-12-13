@@ -18,6 +18,7 @@ use App\Service\ReweighService;
 
 $root = dirname(__DIR__);
 require __DIR__ . '/sqlite_schema.php';
+require __DIR__ . '/pod_helper.php';
 
 spl_autoload_register(function (string $class) use ($root): void {
     if (str_starts_with($class, 'App\\')) {
@@ -203,7 +204,7 @@ expectError(409, fn() => $service->returnToOrigin($bruno, 9), 'devolver duas vez
 section('WP5: uma encomenda em RTO não pode ser entregue');
 $service->reweigh($rui, 3, ['actual_weight_kg' => 20]);
 check(orderRow($db, 3)['status'] === 'RTO', 'encomenda 3 em RTO');
-expectError(409, fn() => (new App\Service\DeliveryCodeService())->confirmDelivery(3, '123456', $rui), 'e-POD de encomenda em RTO');
+expectError(409, fn() => (new App\Service\DeliveryCodeService(new App\Repository\DeliveryCodeRepository(), testProofStorage()))->confirmDelivery(3, '123456', $rui, testPod()), 'e-POD de encomenda em RTO');
 
 echo "\n$passed passed, $failed failed\n";
 @unlink($dbFile);

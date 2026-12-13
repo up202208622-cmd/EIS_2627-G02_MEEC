@@ -68,3 +68,15 @@ $code = (new \App\Service\DeliveryCodeService())->generate($orderId);   // strin
 ## Desbloquear o código de entrega (staff/admin)
 
 `POST /api/staff/orders/{id}/unlock-code` – repõe as 5 tentativas do código de entrega depois de o estafeta ter sido bloqueado (423 `CODE_LOCKED`). Responde `{order_id, attempts_left: 5}`. Erros: 404 `ORDER_NOT_FOUND` (sem código), 409 `ALREADY_DELIVERED`. Testes: `php tests/run_epod.php`.
+
+## Atualização: e-POD obrigatória na entrega
+
+`POST /orders/{id}/epod` (estafeta) passa a receber o código **e** a prova de entrega (e-POD):
+
+```json
+{ "code": "159038", "pod": { "type": "signature", "image": "data:image/png;base64,...." } }
+```
+
+- `type`: `signature` (assinatura desenhada no ecrã) ou `photo`; `image`: PNG ou JPG em data URL, até 1,5 MB (o tipo é verificado pelo conteúdo).
+- Sem `pod` ou com imagem inválida: `422` com `fields.pod`, **sem gastar tentativas** do código.
+- Ao validar o código, a encomenda passa a `Completed` e a prova fica em `proofs_of_delivery` (ficheiro em `uploads/pod/`, nome aleatório), tudo na mesma transação.

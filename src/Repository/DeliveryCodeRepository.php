@@ -91,4 +91,21 @@ final class DeliveryCodeRepository extends Repository
             ['status' => self::ORDER_DELIVERED_STATUS, 'now' => $now, 'id' => $orderId]
         ) === 1;
     }
+
+    // e-POD: uma prova por encomenda (UNIQUE no schema). Devolve false se já existir.
+    public function createProof(int $orderId, string $type, string $file, string $now): bool
+    {
+        try {
+            $this->execute(
+                'INSERT INTO proofs_of_delivery (order_id, type, file, delivered_at) VALUES (:id, :type, :file, :now)',
+                ['id' => $orderId, 'type' => $type, 'file' => $file, 'now' => $now]
+            );
+            return true;
+        } catch (PDOException $e) {
+            if (self::isDuplicateKey($e)) {
+                return false;
+            }
+            throw $e;
+        }
+    }
 }

@@ -1,0 +1,4 @@
+# Provas de entrega novas (nomes aleatorios) nao vao para o Git; so as de exemplo do seed.
+*
+!.gitignore
+!order_*

@@ -233,6 +233,8 @@ button.btn-ghost { background: transparent; }
 .pin-in-progress { background: var(--accent); color: var(--ink); }
 .pin-initiated { background: var(--muted); }
 .pin-cancelled { background: var(--danger); }
+.pin-rto { background: var(--danger); }
+.pin-pending { background: var(--muted); }
 
 .stops-title { font-size: 0.95rem; margin-bottom: 10px; }
 .stops { display: grid; gap: 8px; }
@@ -290,6 +292,7 @@ button.btn-ghost { background: transparent; }
     border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff;
 }
 .pod-image svg { display: block; width: 100%; height: auto; }
+.pod-image .pod-img { display: block; width: 100%; height: auto; border-radius: 8px; background: #fff; }
 .pod-figure figcaption { margin-top: 8px; font-size: 0.82rem; color: var(--ink-soft); }
 .pod-details { display: grid; gap: 10px; margin: 0; }
 .pod-details div { padding-bottom: 8px; border-bottom: 1px solid var(--line); }

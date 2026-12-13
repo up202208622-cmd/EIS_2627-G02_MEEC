@@ -40,3 +40,8 @@ URL e timeout em `config.php` (`osrm.url`, `osrm.timeout`). Se o OSRM não respo
 - `GET /courier/routes` devolve também `distance_km` e `duration_min` por rota. São aproximados (linha reta x1.3, sem chamar o OSRM); o traçado exato vem em `GET /courier/routes/{id}`.
 - `GET /courier/orders/completed` (só estafeta): histórico das encomendas entregues, com `id`, `route_id`, `trip_km`, `weight_kg`, `volume_m3`, `price_total`, `delivered_at`.
 - Sem internet ou sem a extensão cURL do PHP, o OSRM falha em silêncio e usa-se a estimativa (`source: "estimate"`). O preço faz o mesmo (distância em linha reta).
+
+## Staff: encomendas, rotas e e-POD (só leitura)
+
+- `GET /staff/overview` (staff/admin): `{ origin, orders[], routes[], proofs[] }`. Cada rota traz as encomendas pela ordem de entrega; cada encomenda traz cliente, estafeta, estado, coordenadas e peso.
+- `GET /staff/orders/{id}/epod` (staff/admin): a imagem da prova de entrega (PNG/JPG). `404 POD_NOT_FOUND` se não existir. Os clientes e estafetas recebem `403`.

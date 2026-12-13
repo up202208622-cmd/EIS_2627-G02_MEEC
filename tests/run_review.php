@@ -26,6 +26,7 @@ use App\Service\VehicleService;
 
 $root = dirname(__DIR__);
 require __DIR__ . '/sqlite_schema.php';
+require __DIR__ . '/pod_helper.php';
 
 spl_autoload_register(function (string $class) use ($root): void {
     if (str_starts_with($class, 'App\\')) {
@@ -74,7 +75,7 @@ $pdo->exec(mysqlSchemaToSqlite(file_get_contents($root . '/sql/seed_wp2_demo.sql
 Config::load(['db' => ['dsn' => 'sqlite:' . $dbFile]]);
 Database::connection();
 $db = Database::connection();
-$codes = new DeliveryCodeService();
+$codes = new DeliveryCodeService(new App\Repository\DeliveryCodeRepository(), testProofStorage());
 $rui = ['id' => 2, 'role' => 'courier'];
 
 // =====================================================================
@@ -86,20 +87,20 @@ for ($i = 0; $i < 100; $i++) {              // 100 "pedidos ao mesmo tempo" sobr
     $granted += $repo->reserveAttempt(3, 5) ? 1 : 0;
 }
 check($granted === 5, "de 100 tentativas só 5 são reservadas (reservadas: $granted)");
-expectError(423, fn () => $codes->confirmDelivery(3, '159038', $rui), 'bloqueado: nem o código certo passa', 'CODE_LOCKED');
+expectError(423, fn () => $codes->confirmDelivery(3, '159038', $rui, testPod()), 'bloqueado: nem o código certo passa', 'CODE_LOCKED');
 $codes->unlock(3);
 $db->exec('UPDATE delivery_codes SET failed_attempts = 4 WHERE order_id = 3');
-$e = expectError(422, fn () => $codes->confirmDelivery(3, '000000', $rui), 'quinto erro: avisa que já não restam tentativas');
+$e = expectError(422, fn () => $codes->confirmDelivery(3, '000000', $rui, testPod()), 'quinto erro: avisa que já não restam tentativas');
 check($e !== null && str_contains(json_encode($e->fields), '0 attempt'), 'a mensagem diz "0 attempt(s) left"');
 $codes->unlock(3);
 $db->exec('UPDATE delivery_codes SET failed_attempts = 4 WHERE order_id = 3');
-check(is_array($codes->confirmDelivery(3, '159038', $rui)), 'o código certo à 5.ª tentativa ainda conclui a entrega');
+check(is_array($codes->confirmDelivery(3, '159038', $rui, testPod())), 'o código certo à 5.ª tentativa ainda conclui a entrega');
 
 // =====================================================================
 section('Falha 4 – só se entrega depois de a rota arrancar');
 // =====================================================================
 // A encomenda 101 está aceite (Initiated), sem rota iniciada
-expectError(409, fn () => $codes->confirmDelivery(101, '573142', $rui), 'encomenda Initiated não pode ser entregue', 'ORDER_NOT_STARTED');
+expectError(409, fn () => $codes->confirmDelivery(101, '573142', $rui, testPod()), 'encomenda Initiated não pode ser entregue', 'ORDER_NOT_STARTED');
 check((int) $db->query('SELECT failed_attempts FROM delivery_codes WHERE order_id = 101')->fetchColumn() === 0, 'e esse pedido não gasta tentativas');
 
 // =====================================================================
@@ -112,7 +113,7 @@ $a = $routes->create(2, ['vehicle_id' => 1, 'order_ids' => [101, 102]])['route']
 $b = $routes->create(2, ['vehicle_id' => 1, 'order_ids' => [103]])['route']['id'];
 expectError(409, fn () => $routes->start(2, $a), 'não arranca com outra rota em curso (a 3)', 'ROUTE_ALREADY_ACTIVE');
 // Entrega da 5 sem ninguém abrir a lista de rotas: o start deve fechar a rota 3 sozinho (falha 5)
-$codes->confirmDelivery(5, '307594', $rui);
+$codes->confirmDelivery(5, '307594', $rui, testPod());
 $r = $routes->start(2, $a);
 check($r['route']['status'] === 'in_progress', 'falha 5: start fecha a rota terminada e arranca a seguinte');
 check($db->query("SELECT status FROM routes WHERE id = 3")->fetchColumn() === 'completed', 'a rota 3 ficou completed');
@@ -122,7 +123,7 @@ check($direct === 'active', 'falha 3: o repositório recusa o 2.º arranque ("ac
 check($db->query("SELECT status FROM routes WHERE id = $b")->fetchColumn() === 'planned', 'rota B continua planned');
 check((int) $db->query("SELECT COUNT(*) FROM routes WHERE courier_id = 2 AND status = 'in_progress'")->fetchColumn() === 1, 'só há uma rota em curso por estafeta');
 // Agora a 101 já está In Progress e pode ser entregue
-check(is_array($codes->confirmDelivery(101, '573142', $rui)), 'depois de a rota arrancar, a encomenda 101 pode ser entregue');
+check(is_array($codes->confirmDelivery(101, '573142', $rui, testPod())), 'depois de a rota arrancar, a encomenda 101 pode ser entregue');
 
 // =====================================================================
 section('Falha 6 – entradas inesperadas dão 422, nunca 500');

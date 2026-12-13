@@ -27,6 +27,7 @@ use App\Service\VehicleService;
 
 $root = dirname(__DIR__);
 require __DIR__ . '/sqlite_schema.php';
+require __DIR__ . '/pod_helper.php';
 
 // Autoload igual ao do src/bootstrap.php (sem o config.php nem o handler de erros HTTP)
 spl_autoload_register(function (string $class) use ($root): void {

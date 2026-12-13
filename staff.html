@@ -294,8 +294,7 @@
                 </article>
             </section>
 
-            <!-- ===== Encomendas e rotas (RF-29) =====
-                 Ainda com os dados de exemplo do Sprint 1 (staff-orders.js), até haver a API das encomendas e rotas. -->
+            <!-- ===== Encomendas e rotas (RF-29): dados da API (staff-orders.js) ===== -->
             <section class="staff-section" id="routes" aria-labelledby="routes-title" hidden>
                 <header class="page-head">
                     <div>
@@ -303,7 +302,6 @@
                         <h1 id="routes-title">Orders and routes</h1>
                     </div>
                 </header>
-                <p class="sample-note">Sample data: this view will use the orders and routes API.</p>
 
                 <div class="route-grid">
                     <article class="panel">
@@ -349,10 +347,12 @@
                                 <label for="order-status">Status</label>
                                 <select id="order-status">
                                     <option value="all">All</option>
+                                    <option value="pending">Pending</option>
                                     <option value="initiated">Initiated</option>
                                     <option value="in-progress">In progress</option>
                                     <option value="completed">Completed</option>
                                     <option value="cancelled">Cancelled</option>
+                                    <option value="rto">On hold (RTO)</option>
                                 </select>
                             </div>
                         </div>
@@ -364,10 +364,10 @@
                                 <tr>
                                     <th scope="col">Order</th>
                                     <th scope="col">Client</th>
-                                    <th scope="col">Destination (from FEUP)</th>
+                                    <th scope="col">Destination</th>
                                     <th scope="col">Weight</th>
                                     <th scope="col">Route</th>
-                                    <th scope="col">Attempt</th>
+                                    <th scope="col">Courier</th>
                                     <th scope="col">Created</th>
                                     <th scope="col">Status</th>
                                     <th scope="col"><span class="visually-hidden">e-POD</span></th>
@@ -382,7 +382,7 @@
                 </article>
             </section>
 
-            <!-- ===== Prova de entrega (RF-30) – ainda com dados de exemplo ===== -->
+            <!-- ===== Prova de entrega (RF-30): dados da API (staff-orders.js) ===== -->
             <section class="staff-section" id="epod" aria-labelledby="epod-title" hidden>
                 <header class="page-head">
                     <div>
@@ -390,7 +390,6 @@
                         <h1 id="epod-title">Proof of delivery (e-POD)</h1>
                     </div>
                 </header>
-                <p class="sample-note">Sample data: this view will use the e-POD API.</p>
 
                 <article class="panel">
                     <div class="panel-head">
@@ -408,7 +407,7 @@
                                     <th scope="col">Order</th>
                                     <th scope="col">Client</th>
                                     <th scope="col">Courier</th>
-                                    <th scope="col">Received by</th>
+                                    <th scope="col">Delivery code</th>
                                     <th scope="col">Delivered</th>
                                     <th scope="col">Proof</th>
                                     <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -488,8 +487,7 @@
     <script src="js/profile.js"></script>
     <script src="js/fleet-common.js"></script>
     <script src="js/staff.js"></script>
-    <!-- Encomendas, rotas e e-POD: dados de exemplo até haver API -->
-    <script src="js/staff-data.js"></script>
+    <!-- Encomendas, rotas e e-POD: dados da API -->
     <script src="js/staff-orders.js"></script>
 </body>
 </html>
