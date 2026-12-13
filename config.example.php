@@ -24,6 +24,17 @@ return [
         'timeout' => 5,
     ],
 
+    // Pagamentos (WP1). O MockGateway (mockgateway.com) e um servico externo que simula um banco.
+    // Cria la um gateway e copia o "slug" e a chave secreta (sk_test_...) para aqui.
+    // Sem slug/key, ou com 'mode' => 'local', os pagamentos sao simulados no proprio servidor.
+    // Para trocar de chave basta mudar este ficheiro (nao ha codigo a alterar).
+    'mockgateway' => [
+        'mode'     => 'remote',            // 'remote' = MockGateway real; 'local' = simulacao
+        'slug'     => '',                  // ex.: 'o-meu-gateway'
+        'key'      => '',                  // ex.: 'sk_test_XXXXXXXX'  (secreta: nunca vai para o Git)
+        'currency' => 'EUR',
+    ],
+
     'session' => [
         'name' => 'COURIERSESSID',
     ],
