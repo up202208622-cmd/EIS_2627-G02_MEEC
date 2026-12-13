@@ -89,54 +89,50 @@ if (typeof L === 'undefined') {
 }
 
 // ===== Seguir encomenda (Track an order) =====
-// Sem base de dados: algumas encomendas de exemplo (sample test data).
-// Os estados são os do enunciado: Initiated -> In Progress -> Completed / Cancelled.
-const DEMO_ORDERS = {
-    '1042': { status: 'In Progress', from: 'FEUP, Porto',       to: 'Avenida dos Aliados, Porto' },
-    '1038': { status: 'Completed',   from: 'Matosinhos',        to: 'Vila Nova de Gaia' },
-    '1045': { status: 'Initiated',   from: 'Campanhã, Porto',   to: 'Maia' },
-    '1031': { status: 'Cancelled',   from: 'Boavista, Porto',   to: 'Gondomar' }
-};
-
+// Pergunta o estado à API (GET /track/{id}, público). Os estados são os do enunciado:
+// Pending, Initiated, In Progress, Completed, Cancelled e RTO.
 const trackForm = byId('track-form');
 const trackInput = byId('track-number');
 const trackResult = byId('track-result');
 
 clearErrorsOnInput(trackForm);
 
-trackForm.addEventListener('submit', function (event) {
+trackForm.addEventListener('submit', async function (event) {
     event.preventDefault();
     trackResult.hidden = true;
 
     // Aceita "1042" ou "#1042".
     const ok = validate([
         [trackInput, function (v) {
-            return required(v) || (/^#?\d{4,6}$/.test(v) ? '' : 'Use only numbers, e.g. 1042.');
+            return required(v) || (/^#?\d{1,9}$/.test(v) ? '' : 'Use only numbers, e.g. 12.');
         }]
     ]);
     if (!ok) {
         return;
     }
 
-    const number = trackInput.value.trim().replace('#', '');
-    const order = DEMO_ORDERS[number];
+    const number = String(Number(trackInput.value.trim().replace('#', '')));
 
-    // textContent em vez de innerHTML: o texto escrito pelo utilizador nunca é tratado como HTML.
+    // textContent em vez de innerHTML: o texto vindo do servidor nunca é tratado como HTML.
     trackResult.textContent = '';
-    if (!order) {
-        trackResult.textContent = 'No order found with number ' + number + '.';
-    } else {
+    try {
+        const order = await apiRequest('GET', '/track/' + number);
+
         const badge = document.createElement('span');
         badge.className = 'status-badge status-' + order.status.toLowerCase().replace(' ', '-');
         badge.textContent = order.status;
 
         const title = document.createElement('strong');
-        title.textContent = 'Order #' + number + ' ';
+        title.textContent = 'Order #' + order.id + ' ';
 
-        const route = document.createElement('p');
-        route.textContent = order.from + ' \u2192 ' + order.to;
+        const info = document.createElement('p');
+        info.textContent = order.message;
 
-        trackResult.append(title, badge, route);
+        trackResult.append(title, badge, info);
+    } catch (err) {
+        trackResult.textContent = err.status === 404
+            ? 'No order found with number ' + number + '.'
+            : 'Could not check the order now. Please try again.';
     }
     trackResult.hidden = false;
 });

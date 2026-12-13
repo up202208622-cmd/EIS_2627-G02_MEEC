@@ -45,3 +45,7 @@ URL e timeout em `config.php` (`osrm.url`, `osrm.timeout`). Se o OSRM não respo
 
 - `GET /staff/overview` (staff/admin): `{ origin, orders[], routes[], proofs[] }`. Cada rota traz as encomendas pela ordem de entrega; cada encomenda traz cliente, estafeta, estado, coordenadas e peso.
 - `GET /staff/orders/{id}/epod` (staff/admin): a imagem da prova de entrega (PNG/JPG). `404 POD_NOT_FOUND` se não existir. Os clientes e estafetas recebem `403`.
+
+## Seguir encomenda (página inicial, sem login)
+
+- `GET /track/{id}` (público): `{ id, status, message }`, onde `status` é Pending, Initiated, In Progress, RTO, Completed ou Cancelled e `message` é uma frase simples para o cliente. Não devolve moradas, nomes nem preços. `404 ORDER_NOT_FOUND` se o número não existir. Usado pelo formulário "Track an order" do `index.html` (`js/home.js`).
