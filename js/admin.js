@@ -326,6 +326,7 @@
     clearErrorsOnInput(ratesForm);
 
     async function loadRates() {
+        loadRtoDeadline();
         try {
             const data = await apiRequest('GET', '/admin/rates');
             showRates(data);
@@ -390,6 +391,48 @@
             showToast('Pricing rates updated.');
         } catch (error) {
             if (!showServerFieldErrors(error.fields, { base_fee: 'base-fee', rate_km: 'rate-km', rate_kg: 'rate-kg' })) {
+                showStatus(status, error.message, 'error');
+            }
+        }
+    });
+
+    // =====================================================================
+    //  Prazo de pagamento do RTO
+    // =====================================================================
+    const rtoForm = $('rto-form');
+    const rtoDays = $('rto-days');
+    clearErrorsOnInput(rtoForm);
+
+    async function loadRtoDeadline() {
+        try {
+            const data = await apiRequest('GET', '/admin/rto-deadline');
+            rtoDays.value = String(data.days);
+        } catch (error) {
+            pageError(error);
+        }
+    }
+
+    function rtoRule(value) {
+        if (required(value)) { return required(value); }
+        const n = toNumber(value);
+        return Number.isInteger(n) && n >= 1 && n <= 365 ? '' : 'Use a whole number of days between 1 and 365.';
+    }
+
+    rtoForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        const status = $('rto-status');
+        showStatus(status, '', '');
+        if (!validate([[rtoDays, rtoRule]])) {
+            showStatus(status, 'Please fix the highlighted field.', 'error');
+            return;
+        }
+        try {
+            const data = await apiRequest('PUT', '/admin/rto-deadline', { days: toNumber(rtoDays.value) });
+            rtoDays.value = String(data.days);
+            showStatus(status, 'Saved. Parcels on RTO hold for more than ' + data.days + ' days are returned to the origin.', 'success');
+            showToast('RTO payment deadline updated.');
+        } catch (error) {
+            if (!showServerFieldErrors(error.fields, { days: 'rto-days' })) {
                 showStatus(status, error.message, 'error');
             }
         }

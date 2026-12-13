@@ -47,6 +47,7 @@ function mysqlSchemaToSqlite(string $mysql): string
         return "CREATE TABLE {$m[1]} (\n" . implode("\n", $out) . "\n);";
     }, $sql);
 
+    $sql = preg_replace("/NOW\(\) - INTERVAL (\d+) DAY/", "datetime('now', '-$1 days')", $sql);
     $sql = preg_replace("/DATE_FORMAT\((\w+), '%Y-%m'\)/", "strftime('%Y-%m', $1)", $sql);
     return $sql;
 }

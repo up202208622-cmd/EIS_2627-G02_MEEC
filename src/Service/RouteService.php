@@ -23,8 +23,16 @@ final class RouteService
     public function __construct(
         private readonly RouteRepository $routes = new RouteRepository(),
         private readonly OsrmClient $osrm = new OsrmClient(),
-        private readonly Clock $clock = new Clock()
+        private readonly Clock $clock = new Clock(),
+        private ?RtoDeadlineService $rtoDeadline = null
     ) {
+    }
+
+    // Encomendas em RTO com o prazo ultrapassado voltam à origem e saem da rota (a rota pode então fechar).
+    private function closeOverdueRto(): void
+    {
+        $this->rtoDeadline ??= new RtoDeadlineService(new \App\Repository\ReweighRepository(), new \App\Repository\SettingsRepository(), $this->clock);
+        $this->rtoDeadline->closeOverdue();
     }
 
     // ----------------------------------------------------------------
@@ -39,6 +47,7 @@ final class RouteService
 
     public function list(int $courierId): array
     {
+        $this->closeOverdueRto();
         $this->routes->completeFinishedRoutes($courierId, $this->clock->nowString());
         $items = [];
         $rows = $this->routes->listRoutes($courierId);
@@ -93,6 +102,7 @@ final class RouteService
 
     public function show(int $courierId, int $routeId): array
     {
+        $this->closeOverdueRto();
         $this->routes->completeFinishedRoutes($courierId, $this->clock->nowString());
         $route = $this->ownRoute($courierId, $routeId);
         $orders = $this->routes->routeOrders($routeId);
@@ -159,6 +169,7 @@ final class RouteService
     public function start(int $courierId, int $routeId): array
     {
         // Se a rota anterior já tem tudo entregue, fecha-a primeiro (senão dava "rota já ativa" sem razão).
+        $this->closeOverdueRto();
         $this->routes->completeFinishedRoutes($courierId, $this->clock->nowString());
         $route = $this->ownRoute($courierId, $routeId);
         if ($route['status'] !== 'planned') {

@@ -99,6 +99,17 @@ final class ReweighRepository extends Repository
         return $paid > $used;
     }
 
+    // RTO à espera de pagamento criados até $cutoff (prazo ultrapassado).
+    public function overdueEvents(string $cutoff): array
+    {
+        return $this->fetchAll(
+            'SELECT id, order_id FROM reweigh_events
+              WHERE status = \'awaiting_payment\' AND created_at <= :cutoff
+              ORDER BY id',
+            ['cutoff' => $cutoff]
+        );
+    }
+
     // Cliente pagou: o evento fica 'paid' e a encomenda volta à entrega.
     // Volta a 'In Progress' se a rota já arrancou (WP2), senão a 'Initiated'.
     // O preço total passa a incluir o que o cliente pagou a mais.

@@ -142,7 +142,7 @@
             li.appendChild(el('div', { class: 'cd-stop-line' }, [
                 el('span', { class: 'cd-stop-n', text: String(s.seq), 'aria-hidden': 'true' }),
                 el('strong', { text: stopLabel(s) }),
-                s.type === 'dropoff' && o ? el('span', { class: 'badge badge-' + (delivered ? 'completed' : 'in_progress'), text: delivered ? 'delivered' : 'to deliver' }) : null
+                s.type === 'dropoff' && o ? el('span', { class: 'badge badge-' + (delivered ? 'completed' : (o.status === 'Cancelled' ? 'cancelled' : 'in_progress')), text: delivered ? 'delivered' : (o.status === 'Cancelled' ? 'returned to origin' : 'to deliver') }) : null
             ]));
             if (s.type === 'dropoff' && o && o.status === 'In Progress') { li.appendChild(deliveryForm(o)); }
             if (s.type === 'dropoff' && o && o.status === 'RTO') {

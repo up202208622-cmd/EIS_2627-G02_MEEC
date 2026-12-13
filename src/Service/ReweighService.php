@@ -31,13 +31,21 @@ final class ReweighService
         private readonly ReweighRepository $repo = new ReweighRepository(),
         private readonly PricingService $pricing = new PricingService(),
         private readonly PaymentService $payments = new PaymentService(),
-        private readonly Clock $clock = new Clock()
+        private readonly Clock $clock = new Clock(),
+        private ?RtoDeadlineService $deadline = null
     ) {
+    }
+
+    // Prazo de pagamento do RTO (definido pelo admin). Cria-se só quando é preciso, com o mesmo relógio.
+    private function deadline(): RtoDeadlineService
+    {
+        return $this->deadline ??= new RtoDeadlineService(new ReweighRepository(), new \App\Repository\SettingsRepository(), $this->clock);
     }
 
     // ----- Estafeta: encomendas que tem consigo -----
     public function courierParcels(array $courier): array
     {
+        $this->deadline()->closeOverdue();   // RTO com o prazo ultrapassado deixam de aparecer ao estafeta
         return array_map([self::class, 'parcelJson'], $this->repo->parcelsOfCourier((int) $courier['id']));
     }
 
@@ -117,6 +125,7 @@ final class ReweighService
     // ----- Cliente: explicação do RTO -----
     public function rto(array $client, int $orderId): array
     {
+        $this->deadline()->closeOverdue();
         [$order, $event] = $this->clientOrderWithEvent($client, $orderId);
         $total = round((float) $event['extra_fee'] + (float) $event['return_fee'], 2);
 
@@ -133,6 +142,8 @@ final class ReweighService
             'paid'               => $event['status'] === 'awaiting_payment' && $this->repo->openEventIsPaid($orderId),
             'created_at'         => $event['created_at'],
             'resolved_at'        => $event['resolved_at'],
+            'deadline_days'      => $this->deadline()->days(),
+            'deadline_at'        => $this->deadline()->deadlineAt((string) $event['created_at']),
             'explanation'        => sprintf(
                 'The courier weighed your parcel at %s kg, but %s kg were declared. '
                 . 'To continue, pay €%s for the extra weight plus €%s for the distance (%s km).',
@@ -209,7 +220,14 @@ final class ReweighService
     // Como acima, mas o evento tem de estar à espera de pagamento.
     private function openEvent(array $client, int $orderId): array
     {
+        $this->deadline()->closeOverdue();   // passado o prazo, já não se pode pagar
         [$order, $event] = $this->clientOrderWithEvent($client, $orderId);
+        if ($event['status'] === 'returned') {
+            throw ApiException::conflict(
+                'The payment deadline has passed or the parcel was already returned to the origin. The first payment is not refunded.',
+                'NOT_ON_HOLD'
+            );
+        }
         if ($event['status'] !== 'awaiting_payment' || $order['status'] !== 'RTO') {
             throw ApiException::conflict('This order is not on hold (RTO).', 'NOT_ON_HOLD');
         }

@@ -150,3 +150,10 @@ No XAMPP, depois de importar o `schema.sql`:
 - **WP4:** entrar como `courier@demo.com / Courier123` e pesar a encomenda #5 com 3 kg. Depois entrar como
   `client2@demo.com / Demo1234` e, em "Active orders", pagar os 3,78 €.
 - A encomenda #9 do `schema.sql` já está em RTO (4,34 €) para mostrar a devolução.
+
+## Prazo de pagamento do RTO (extra aceite pelo professor)
+
+- `GET /admin/rto-deadline` -> `{ "days": 5 }`; `PUT /admin/rto-deadline` `{ "days": 7 }` (1 a 365). Só o admin. O valor fica na tabela `settings` (`rto_deadline_days`).
+- Passados X dias sem pagamento, o RTO fecha-se sozinho (`returnToOrigin`): a encomenda passa a `Cancelled`, deixa de aparecer ao estafeta e **não há reembolso**. Não há tarefa agendada: a verificação corre quando se lê a página do estafeta, a rota, o RTO do cliente, o dashboard ou o Staff (`RtoDeadlineService::closeOverdue`).
+- `GET /orders/{id}/rto` devolve também `deadline_days` e `deadline_at`. Depois do prazo, `rto/pay` responde `409 NOT_ON_HOLD`.
+- O RTO do seed (encomenda 9) tem a data relativa a "agora - 1 dia", para não expirar antes da demonstração.

@@ -66,13 +66,26 @@
         }
     }
 
+    // '2026-11-23 10:00:00' -> '23/11/2026 10:00'
+    function dateOnly(value) {
+        var p = String(value).slice(0, 10).split('-');
+        return p[2] + '/' + p[1] + '/' + p[0] + ' ' + String(value).slice(11, 16);
+    }
+
     function render(items) {
         section.hidden = items.length === 0;
         list.innerHTML = items.map(function (r) {
             var waiting = r.status === 'awaiting_payment';
+            var returned = r.status === 'returned';
             return '<li class="rto-item">' +
-                '<div class="rw-head"><strong>Order #' + r.order_id + '</strong><span class="rw-pill rw-pill-rto">On hold</span></div>' +
-                '<p>' + esc(r.explanation) + '</p>' +
+                '<div class="rw-head"><strong>Order #' + r.order_id + '</strong><span class="rw-pill rw-pill-rto">' + (returned ? 'Returned to origin' : 'On hold') + '</span></div>' +
+                (returned
+                    ? '<p>The fee was not paid, so this parcel goes back to the origin. The first payment is not refunded.</p>'
+                    : '<p>' + esc(r.explanation) + '</p>') +
+                (waiting && r.deadline_at
+                    ? '<p class="rto-deadline"><strong>Pay before ' + esc(dateOnly(r.deadline_at)) + '</strong> (' + r.deadline_days +
+                      ' days after the weighing). After that the parcel returns to the origin and the first payment is not refunded.</p>'
+                    : '') +
                 '<dl class="rto-lines">' +
                 '<div><dt>Declared weight</dt><dd>' + kg(r.declared_weight_kg) + '</dd></div>' +
                 '<div><dt>Weight on the scale</dt><dd>' + kg(r.actual_weight_kg) + '</dd></div>' +

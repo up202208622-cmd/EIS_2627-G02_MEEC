@@ -213,6 +213,24 @@
                 <p class="formula">Price = <strong>Base fee</strong> + Distance (km) × <strong>Rate per km</strong>
                     + MAX(actual weight, volume × <span id="vol-factor">200</span>) × <strong>Rate per kg</strong></p>
 
+                <form class="panel admin-form" id="rto-form" novalidate aria-labelledby="rto-title">
+                    <h2 id="rto-title">RTO payment deadline</h2>
+                    <p class="panel-note">When a parcel is heavier than declared, the order is put on hold (RTO) until the client pays the extra fee.
+                        After this many days without payment the parcel goes back to the origin, disappears from the courier's list and the first payment is not refunded.</p>
+                    <div class="field-row">
+                        <div class="field">
+                            <label for="rto-days">Days to pay</label>
+                            <input type="text" id="rto-days" name="days" inputmode="numeric" required
+                                   aria-describedby="rto-days-error">
+                            <p class="field-error" id="rto-days-error"></p>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" type="submit">Save deadline</button>
+                    </div>
+                    <p class="form-status" id="rto-status" role="status"></p>
+                </form>
+
                 <div class="panel-grid panel-grid-form">
                     <form class="panel admin-form" id="rates-form" novalidate>
                         <h2>Active rates</h2>

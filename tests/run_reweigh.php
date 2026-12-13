@@ -206,6 +206,39 @@ $service->reweigh($rui, 3, ['actual_weight_kg' => 20]);
 check(orderRow($db, 3)['status'] === 'RTO', 'encomenda 3 em RTO');
 expectError(409, fn() => (new App\Service\DeliveryCodeService(new App\Repository\DeliveryCodeRepository(), testProofStorage()))->confirmDelivery(3, '123456', $rui, testPod()), 'e-POD de encomenda em RTO');
 
+// =====================================================================
+section('Prazo de pagamento do RTO (extra do professor): definido pelo admin, sem reembolso');
+// A encomenda 3 entrou em RTO a 2026-11-18 10:00 (relógio do teste). O prazo por defeito é 5 dias.
+$admin = ['id' => 4, 'role' => 'admin'];
+$at = fn (string $when) => new ReweighService(clock: new Clock($when));
+$deadlineAt = fn (string $when) => new App\Service\RtoDeadlineService(clock: new Clock($when));
+
+check($deadlineAt('2026-11-18 10:00:00')->days() === 5, 'prazo por defeito: 5 dias');
+expectError(422, fn () => $deadlineAt('2026-11-18 10:00:00')->update($admin, ['days' => 0]), 'prazo 0 recusado');
+expectError(422, fn () => $deadlineAt('2026-11-18 10:00:00')->update($admin, ['days' => 'abc']), 'prazo que não é número recusado');
+expectError(422, fn () => $deadlineAt('2026-11-18 10:00:00')->update($admin, ['days' => 400]), 'prazo acima de 365 recusado');
+
+$early = $at('2026-11-22 09:00:00');   // 3 dias e 23 h depois: ainda dentro do prazo
+check(count(array_filter($early->courierParcels($rui), fn ($p) => $p['order_id'] === 3)) === 1, 'dentro do prazo: a encomenda 3 ainda aparece ao estafeta');
+check($early->rto($ana, 3)['status'] === 'awaiting_payment', 'dentro do prazo: ainda aguarda pagamento');
+check($early->rto($ana, 3)['deadline_at'] === '2026-11-23 10:00:00', 'o cliente vê a data-limite (5 dias depois)');
+
+check($deadlineAt('2026-11-24 10:00:00')->update($admin, ['days' => 10]) === ['days' => 10], 'o admin muda o prazo para 10 dias');
+$late = $at('2026-11-24 10:00:00');   // 6 dias depois
+check(count(array_filter($late->courierParcels($rui), fn ($p) => $p['order_id'] === 3)) === 1, 'com 10 dias, aos 6 dias a encomenda ainda aparece');
+$deadlineAt('2026-11-24 10:00:00')->update($admin, ['days' => 5]);
+
+$parcels = $late->courierParcels($rui);
+check(count(array_filter($parcels, fn ($p) => $p['order_id'] === 3)) === 0, 'passado o prazo: a encomenda 3 deixa de aparecer ao estafeta');
+check(orderRow($db, 3)['status'] === 'Cancelled', 'a encomenda voltou à origem (Cancelled)');
+$ev = lastEvent($db, 3);
+check($ev['status'] === 'returned' && $ev['resolved_at'] !== null, 'o evento RTO ficou fechado (returned)');
+check($late->rto($ana, 3)['status'] === 'returned', 'o cliente vê que foi devolvida');
+expectError(409, fn () => $late->pay($ana, 3), 'depois do prazo já não se paga', 'NOT_ON_HOLD');
+check((int) $db->query("SELECT COUNT(*) FROM payments WHERE order_id = 3 AND kind = 'order' AND status = 'paid'")->fetchColumn() === 1,
+    'sem reembolso: o pagamento inicial continua pago');
+check((int) $db->query("SELECT COUNT(*) FROM payments WHERE order_id = 3 AND status = 'refunded'")->fetchColumn() === 0, 'nenhum pagamento marcado como reembolsado');
+
 echo "\n$passed passed, $failed failed\n";
 @unlink($dbFile);
 exit($failed === 0 ? 0 : 1);

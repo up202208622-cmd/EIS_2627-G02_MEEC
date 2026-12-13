@@ -25,6 +25,7 @@ final class DashboardService
 
     public function summary(): array
     {
+        (new RtoDeadlineService(new \App\Repository\ReweighRepository(), new \App\Repository\SettingsRepository(), $this->clock))->closeOverdue();
         return [
             'generated_at'     => $this->clock->nowString(),
             'accounts'         => $this->accounts(),

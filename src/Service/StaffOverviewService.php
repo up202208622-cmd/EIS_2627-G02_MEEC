@@ -17,6 +17,7 @@ final class StaffOverviewService
 
     public function overview(): array
     {
+        (new RtoDeadlineService())->closeOverdue();   // RTO com o prazo ultrapassado já aparecem como devolvidos
         $orders = [];
         $byRoute = [];
         foreach ($this->repo->orders() as $o) {

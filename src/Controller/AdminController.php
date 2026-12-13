@@ -8,6 +8,7 @@ use App\Core\Response;
 use App\Service\CsvService;
 use App\Service\DashboardService;
 use App\Service\RateService;
+use App\Service\RtoDeadlineService;
 
 // ===== Admin: tarifas, dashboard e CSV (Guilherme) =====
 // As aprovações de staff usam os endpoints do Miguel (/staff/accounts, o admin pode)
@@ -17,7 +18,8 @@ final class AdminController
     public function __construct(
         private readonly RateService $rates = new RateService(),
         private readonly DashboardService $dashboard = new DashboardService(),
-        private readonly CsvService $csv = new CsvService()
+        private readonly CsvService $csv = new CsvService(),
+        private readonly RtoDeadlineService $rto = new RtoDeadlineService()
     ) {
     }
 
@@ -31,6 +33,18 @@ final class AdminController
     public function updateRates(Request $request): void
     {
         Response::json($this->rates->update($request->user, $request->all()));
+    }
+
+    // GET /api/admin/rto-deadline  -> { "days": 5 }: dias que o cliente tem para pagar um RTO
+    public function rtoDeadline(Request $request): void
+    {
+        Response::json(['days' => $this->rto->days()]);
+    }
+
+    // PUT /api/admin/rto-deadline  { "days": 7 }
+    public function updateRtoDeadline(Request $request): void
+    {
+        Response::json($this->rto->update($request->user, $request->all()));
     }
 
     // GET /api/admin/dashboard  -> estatísticas

@@ -254,6 +254,20 @@ CREATE TABLE pricing_rates (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
+-- Definicoes editaveis pelo admin (nome -> valor)
+-- rto_deadline_days: dias que o cliente tem para pagar a taxa de um RTO; depois a
+-- encomenda volta a origem, deixa de aparecer ao estafeta e nao ha reembolso (WP4, extra)
+-- ---------------------------------------------------------------------
+CREATE TABLE settings (
+  name       VARCHAR(40) NOT NULL,
+  value      VARCHAR(60) NOT NULL,
+  updated_by INT UNSIGNED NULL,
+  updated_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (name),
+  CONSTRAINT fk_settings_user FOREIGN KEY (updated_by) REFERENCES users (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
 -- Repesagem / RTO (WP4)
 -- ---------------------------------------------------------------------
 CREATE TABLE reweigh_events (
@@ -396,7 +410,7 @@ INSERT INTO payments (order_id, kind, amount, gateway_ref, status, created_at, p
 
 -- reweigh_events (WP4): peso real 6.0 kg > 2.2 kg declarados
 INSERT INTO reweigh_events (order_id, declared_weight_kg, actual_weight_kg, extra_fee, return_fee, status, created_at, resolved_at) VALUES
-  (9, 2.2, 6.0, 1.14, 3.2, 'awaiting_payment', '2026-11-17 08:20:00', NULL);
+  (9, 2.2, 6.0, 1.14, 3.2, 'awaiting_payment', NOW() - INTERVAL 1 DAY, NULL);   -- relativo a hoje: o prazo do RTO nao expira antes da demonstracao
 
 -- dispatch_offers (WP3)
 INSERT INTO dispatch_offers (order_id, courier_id, distance_km, offered_at, expires_at, status) VALUES
@@ -429,6 +443,10 @@ INSERT INTO proofs_of_delivery (order_id, type, file, delivered_at) VALUES
   (2, 'signature', 'uploads/pod/order_2.png', '2026-11-10 10:15:00'),
   (10, 'photo', 'uploads/pod/order_10.jpg', '2026-10-20 12:00:00'),
   (11, 'signature', 'uploads/pod/order_11.png', '2026-10-28 09:50:00');
+
+-- settings
+INSERT INTO settings (name, value, updated_by, updated_at) VALUES
+  ('rto_deadline_days', '5', 4, '2026-10-01 09:00:00');
 
 -- pricing_rates (valores do enunciado)
 INSERT INTO pricing_rates (id, base_fee, rate_km, rate_kg, volumetric_factor, updated_by, updated_at) VALUES
