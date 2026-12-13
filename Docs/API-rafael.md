@@ -34,3 +34,9 @@ URL e timeout em `config.php` (`osrm.url`, `osrm.timeout`). Se o OSRM não respo
 ## Integração na Courier page (alterações mínimas)
 1. `courier.html`: `<link rel="stylesheet" href="css/courier-routes.css">`, entrada "Route planner" no menu (`href="#routes" data-section="routes"`), `<section class="courier-section" id="routes" hidden><div id="routes-root"></div></section>` e `<script src="js/courier-routes.js"></script>` depois de `courier.js`.
 2. `js/courier.js` linha `SECTIONS`: acrescentar `'routes'`.
+
+## Atualizações (integração final)
+
+- `GET /courier/routes` devolve também `distance_km` e `duration_min` por rota. São aproximados (linha reta x1.3, sem chamar o OSRM); o traçado exato vem em `GET /courier/routes/{id}`.
+- `GET /courier/orders/completed` (só estafeta): histórico das encomendas entregues, com `id`, `route_id`, `trip_km`, `weight_kg`, `volume_m3`, `price_total`, `delivered_at`.
+- Sem internet ou sem a extensão cURL do PHP, o OSRM falha em silêncio e usa-se a estimativa (`source: "estimate"`). O preço faz o mesmo (distância em linha reta).

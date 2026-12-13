@@ -13,7 +13,7 @@
     if (!root) { return; }
 
     var PORTO = [41.1579, -8.6291];
-    var st = { route: null, planned: 0, waiting: 0, map: null, layer: null, busy: false, loaded: false };
+    var st = { route: null, planned: 0, plannedList: [], waiting: 0, map: null, layer: null, busy: false, loaded: false };
 
     function el(tag, attrs, children) {
         var n = document.createElement(tag);
@@ -75,7 +75,8 @@
         try {
             var list = (await apiRequest('GET', '/courier/routes')).routes || [];
             var active = list.filter(function (r) { return r.status === 'in_progress'; })[0] || null;
-            st.planned = list.filter(function (r) { return r.status === 'planned'; }).length;
+            st.plannedList = list.filter(function (r) { return r.status === 'planned'; });
+            st.planned = st.plannedList.length;
             st.waiting = ((await apiRequest('GET', '/courier/routes/available')).orders || []).length;
             st.route = active ? (await apiRequest('GET', '/courier/routes/' + active.id)).route : null;
             st.loaded = true;
@@ -183,7 +184,32 @@
             return;
         }
         bits.forEach(function (t) { box.appendChild(el('p', { text: t })); });
+        st.plannedList.forEach(function (r) {
+            var line = el('div', { class: 'cd-planned' });
+            line.appendChild(el('span', { text: 'Route #' + r.id + ' · ' + r.orders_count + (r.orders_count === 1 ? ' order' : ' orders') }));
+            var btn = el('button', { type: 'button', class: 'btn btn-primary', text: st.route ? 'Finish the current route first' : 'Start route #' + r.id });
+            btn.disabled = !!st.route || st.busy;
+            btn.addEventListener('click', function () { startRoute(r.id, btn); });
+            line.appendChild(btn);
+            box.appendChild(line);
+        });
         box.appendChild(el('a', { class: 'btn btn-primary', href: '#routes', text: st.route ? 'Open the route planner' : 'Plan or start a route' }));
+    }
+
+    async function startRoute(id, btn) {
+        if (st.busy) { return; }
+        st.busy = true;
+        btn.disabled = true;
+        try {
+            await apiRequest('POST', '/courier/routes/' + id + '/start');
+            say('Route #' + id + ' started.');
+            document.dispatchEvent(new Event('routes:changed'));
+        } catch (err) {
+            say('Could not start the route: ' + err.message, 'error');
+        } finally {
+            st.busy = false;
+        }
+        load();
     }
 
     function drawMap() {

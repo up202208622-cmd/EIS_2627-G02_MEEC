@@ -46,6 +46,10 @@ Config::load(require $configFile);
 // Avisos do PHP (ex.: variável indefinida) passam a exceções,
 // para não "sujarem" a resposta JSON com texto HTML.
 set_error_handler(function (int $severity, string $message, string $file, int $line): bool {
+    // Respeita o operador @ (ex.: @file_get_contents): o código que o usa já trata a falha.
+    if (!(error_reporting() & $severity)) {
+        return false;
+    }
     throw new ErrorException($message, 0, $severity, $file, $line);
 });
 

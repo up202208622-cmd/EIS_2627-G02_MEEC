@@ -28,3 +28,5 @@
 #cd-map { height: 420px; }
 @media (max-width: 960px) { .cd-side { position: static; } #cd-map { height: 320px; } }
 #cd-next .btn { margin-top: 6px; }
+
+.cd-planned { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid #e3e9ee; }

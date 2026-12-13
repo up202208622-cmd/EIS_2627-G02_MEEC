@@ -86,6 +86,9 @@ final class MockGateway
     // Pedido HTTP ao MockGateway com cURL. Qualquer falha -> RuntimeException.
     private function request(string $method, string $path, ?array $body = null): array
     {
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('The PHP cURL extension is not enabled (needed for the MockGateway).');
+        }
         $curl = curl_init(self::BASE_URL . rawurlencode($this->slug) . '/' . $path);
         $headers = ['Authorization: Bearer ' . $this->key, 'Accept: application/json'];
         if ($body !== null) {
